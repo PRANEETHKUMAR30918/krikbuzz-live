@@ -1,0 +1,15 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Krikbuzz Live: real-time AI cricket match centre",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev": "node server/src/index.js",
+    "start": "node server/src/index.js",
+    "build": "npm --prefix client run build",
+    "test": "npm --prefix server test",
+    "test:unit": "npm --prefix server run test:unit",
+    "test:contract": "npm --prefix server run test:contract"
+  }
+}

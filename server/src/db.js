@@ -1,0 +1,661 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { hashPassword } from './auth.js';
+
+export function createDatabase(config) {
+  const dir = path.dirname(config.dbPath);
+  if (config.dbPath !== ':memory:' && !fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+
+  const db = new DatabaseSync(config.dbPath);
+
+  if (config.dbPath !== ':memory:') {
+    db.exec('PRAGMA journal_mode = WAL;');
+    db.exec('PRAGMA synchronous = NORMAL;');
+  }
+  db.exec('PRAGMA foreign_keys = ON;');
+
+  // Schema
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      email TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      name TEXT NOT NULL,
+      role TEXT NOT NULL CHECK(role IN ('fan', 'admin')) DEFAULT 'fan',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS matches (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      format TEXT NOT NULL DEFAULT 'T5',
+      venue TEXT NOT NULL,
+      max_overs INTEGER NOT NULL DEFAULT 5,
+      team_a_json TEXT NOT NULL,
+      team_b_json TEXT NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('live', 'paused', 'completed')) DEFAULT 'live',
+      cycle INTEGER NOT NULL DEFAULT 1,
+      last_seq INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS balls (
+      id TEXT PRIMARY KEY,
+      match_id TEXT NOT NULL,
+      cycle INTEGER NOT NULL DEFAULT 1,
+      seq INTEGER NOT NULL,
+      innings INTEGER NOT NULL,
+      over INTEGER NOT NULL,
+      ball_in_over INTEGER NOT NULL,
+      is_legal INTEGER NOT NULL DEFAULT 1,
+      extra_type TEXT,
+      batter_runs INTEGER NOT NULL DEFAULT 0,
+      extras INTEGER NOT NULL DEFAULT 0,
+      total_runs INTEGER NOT NULL DEFAULT 0,
+      is_wicket INTEGER NOT NULL DEFAULT 0,
+      wicket_type TEXT,
+      dismissed_batter TEXT,
+      batter TEXT NOT NULL,
+      non_striker TEXT NOT NULL,
+      bowler TEXT NOT NULL,
+      commentary TEXT NOT NULL DEFAULT '',
+      ai_generated INTEGER NOT NULL DEFAULT 0,
+      timestamp TEXT NOT NULL,
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
+      UNIQUE(match_id, seq)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_balls_match_seq ON balls(match_id, seq);
+    CREATE INDEX IF NOT EXISTS idx_balls_match_cycle_seq ON balls(match_id, cycle, seq);
+
+    CREATE TABLE IF NOT EXISTS predictions (
+      id TEXT PRIMARY KEY,
+      match_id TEXT NOT NULL,
+      cycle INTEGER NOT NULL DEFAULT 1,
+      user_id TEXT NOT NULL,
+      innings INTEGER NOT NULL,
+      over INTEGER NOT NULL,
+      bucket TEXT NOT NULL CHECK(bucket IN ('0-5', '6-10', '11+')),
+      scored INTEGER NOT NULL DEFAULT 0,
+      points INTEGER,
+      actual_runs INTEGER,
+      actual_bucket TEXT,
+      created_at TEXT NOT NULL,
+      scored_at TEXT,
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE(match_id, cycle, user_id, innings, over)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_predictions_match_cycle ON predictions(match_id, cycle);
+    CREATE INDEX IF NOT EXISTS idx_predictions_lookup ON predictions(match_id, cycle, innings, over, scored);
+
+    CREATE TABLE IF NOT EXISTS chat_messages (
+      id TEXT PRIMARY KEY,
+      match_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      user_name TEXT NOT NULL,
+      user_role TEXT NOT NULL,
+      text TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_chat_match_time ON chat_messages(match_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS innings_summaries (
+      id TEXT PRIMARY KEY,
+      match_id TEXT NOT NULL,
+      cycle INTEGER NOT NULL,
+      innings INTEGER NOT NULL,
+      team_name TEXT NOT NULL,
+      score_line TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      highlights_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
+      UNIQUE(match_id, cycle, innings)
+    );
+  `);
+
+  function seed() {
+    const now = new Date().toISOString();
+
+    // Seed admin account
+    const existingAdmin = db
+      .prepare('SELECT id FROM users WHERE email = ?')
+      .get(config.adminEmail);
+    if (!existingAdmin) {
+      db.prepare(
+        `INSERT INTO users (id, email, password_hash, name, role, created_at)
+         VALUES (?, ?, ?, ?, 'admin', ?)`
+      ).run(
+        'user-admin',
+        config.adminEmail,
+        hashPassword(config.adminPassword),
+        config.adminName,
+        now
+      );
+    }
+
+    // Seed demo fan account
+    const existingFan = db
+      .prepare('SELECT id FROM users WHERE email = ?')
+      .get(config.fanEmail);
+    if (!existingFan) {
+      db.prepare(
+        `INSERT INTO users (id, email, password_hash, name, role, created_at)
+         VALUES (?, ?, ?, ?, 'fan', ?)`
+      ).run(
+        'user-fan-demo',
+        config.fanEmail,
+        hashPassword(config.fanPassword),
+        config.fanName,
+        now
+      );
+    }
+
+    // Seed always-live demo match
+    const demoTeamA = {
+      name: 'India',
+      shortName: 'IND',
+      color: '#2563EB',
+      accent: '#F59E0B',
+      flag: '🇮🇳',
+      players: [
+        'Rohit Sharma',
+        'Yashasvi Jaiswal',
+        'Virat Kohli',
+        'Suryakumar Yadav',
+        'Hardik Pandya',
+        'Rishabh Pant',
+        'Ravindra Jadeja',
+        'Axar Patel',
+        'Jasprit Bumrah',
+        'Arshdeep Singh',
+        'Kuldeep Yadav',
+      ],
+    };
+
+    const demoTeamB = {
+      name: 'Australia',
+      shortName: 'AUS',
+      color: '#EAB308',
+      accent: '#15803D',
+      flag: '🇦🇺',
+      players: [
+        'Travis Head',
+        'Mitchell Marsh',
+        'Glenn Maxwell',
+        'Steve Smith',
+        'Marcus Stoinis',
+        'Tim David',
+        'Matthew Wade',
+        'Pat Cummins',
+        'Mitchell Starc',
+        'Josh Hazlewood',
+        'Adam Zampa',
+      ],
+    };
+
+    const existingDemo = db.prepare('SELECT id FROM matches WHERE id = ?').get('demo');
+    if (!existingDemo) {
+      db.prepare(
+        `INSERT INTO matches (id, title, format, venue, max_overs, team_a_json, team_b_json, status, cycle, last_seq, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'live', 1, 0, ?, ?)`
+      ).run(
+        'demo',
+        'India vs Australia · Live T5',
+        `T${config.demoOvers}`,
+        'Wankhede Stadium, Mumbai',
+        config.demoOvers,
+        JSON.stringify(demoTeamA),
+        JSON.stringify(demoTeamB),
+        now,
+        now
+      );
+    }
+
+    // Seed second showcase match (manual / admin simulated)
+    const rcb = {
+      name: 'Royal Challengers Bengaluru',
+      shortName: 'RCB',
+      color: '#DC2626',
+      accent: '#FACC15',
+      flag: '🔴',
+      players: [
+        'Virat Kohli',
+        'Phil Salt',
+        'Rajat Patidar',
+        'Liam Livingstone',
+        'Jitesh Sharma',
+        'Tim David',
+        'Krunal Pandya',
+        'Bhuvneshwar Kumar',
+        'Josh Hazlewood',
+        'Yash Dayal',
+        'Suyash Sharma',
+      ],
+    };
+    const mi = {
+      name: 'Mumbai Indians',
+      shortName: 'MI',
+      color: '#1D4ED8',
+      accent: '#38BDF8',
+      flag: '🔵',
+      players: [
+        'Rohit Sharma',
+        'Ryan Rickelton',
+        'Suryakumar Yadav',
+        'Tilak Varma',
+        'Hardik Pandya',
+        'Naman Dhir',
+        'Mitchell Santner',
+        'Deepak Chahar',
+        'Jasprit Bumrah',
+        'Trent Boult',
+        'Karn Sharma',
+      ],
+    };
+
+    const existingRcbMi = db.prepare('SELECT id FROM matches WHERE id = ?').get('rcb-mi');
+    if (!existingRcbMi) {
+      db.prepare(
+        `INSERT INTO matches (id, title, format, venue, max_overs, team_a_json, team_b_json, status, cycle, last_seq, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'paused', 1, 0, ?, ?)`
+      ).run(
+        'rcb-mi',
+        'RCB vs MI · Rivalry Clash',
+        'T5',
+        'M. Chinnaswamy Stadium, Bengaluru',
+        5,
+        JSON.stringify(rcb),
+        JSON.stringify(mi),
+        now,
+        now
+      );
+    }
+  }
+
+  seed();
+
+  function mapMatch(row) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      title: row.title,
+      format: row.format,
+      venue: row.venue,
+      maxOvers: row.max_overs,
+      teamA: JSON.parse(row.team_a_json),
+      teamB: JSON.parse(row.team_b_json),
+      status: row.status,
+      cycle: row.cycle,
+      lastSeq: row.last_seq,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  function mapBall(row) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      matchId: row.match_id,
+      cycle: row.cycle,
+      seq: row.seq,
+      innings: row.innings,
+      over: row.over,
+      ballInOver: row.ball_in_over,
+      isLegal: Boolean(row.is_legal),
+      extraType: row.extra_type || null,
+      batterRuns: row.batter_runs,
+      extras: row.extras,
+      totalRuns: row.total_runs,
+      runs: row.total_runs,
+      isWicket: Boolean(row.is_wicket),
+      wicketType: row.wicket_type || null,
+      dismissedBatter: row.dismissed_batter || null,
+      batter: row.batter,
+      nonStriker: row.non_striker,
+      bowler: row.bowler,
+      commentary: row.commentary,
+      aiGenerated: Boolean(row.ai_generated),
+      timestamp: row.timestamp,
+    };
+  }
+
+  return {
+    raw: db,
+
+    // Users
+    createUser({ email, passwordHash, name, role = 'fan' }) {
+      const id = `usr-${crypto.randomUUID()}`;
+      const now = new Date().toISOString();
+      db.prepare(
+        `INSERT INTO users (id, email, password_hash, name, role, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(id, email.toLowerCase(), passwordHash, name.trim(), role, now);
+      return this.getUserById(id);
+    },
+
+    getUserByEmail(email) {
+      return db
+        .prepare('SELECT * FROM users WHERE email = ?')
+        .get(email.toLowerCase());
+    },
+
+    getUserById(id) {
+      return db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    },
+
+    // Matches
+    listMatches() {
+      return db
+        .prepare('SELECT * FROM matches ORDER BY CASE WHEN id = \'demo\' THEN 0 ELSE 1 END, created_at ASC')
+        .all()
+        .map(mapMatch);
+    },
+
+    getMatch(id) {
+      return mapMatch(db.prepare('SELECT * FROM matches WHERE id = ?').get(id));
+    },
+
+    updateMatchStatus(id, status) {
+      const now = new Date().toISOString();
+      db.prepare('UPDATE matches SET status = ?, updated_at = ? WHERE id = ?').run(
+        status,
+        now,
+        id
+      );
+      return this.getMatch(id);
+    },
+
+    startNewMatchCycle(id) {
+      const now = new Date().toISOString();
+      db.prepare(
+        'UPDATE matches SET cycle = cycle + 1, status = \'live\', updated_at = ? WHERE id = ?'
+      ).run(now, id);
+      return this.getMatch(id);
+    },
+
+    // Balls
+    getBallsSince(matchId, sinceSeq = 0, limit = 5000) {
+      return db
+        .prepare(
+          `SELECT * FROM balls
+           WHERE match_id = ? AND seq > ?
+           ORDER BY seq ASC
+           LIMIT ?`
+        )
+        .all(matchId, Number(sinceSeq) || 0, limit)
+        .map(mapBall);
+    },
+
+    getCycleBalls(matchId, cycle) {
+      return db
+        .prepare(
+          `SELECT * FROM balls
+           WHERE match_id = ? AND cycle = ?
+           ORDER BY seq ASC`
+        )
+        .all(matchId, cycle)
+        .map(mapBall);
+    },
+
+    insertBall(ball) {
+      const id = ball.id || `ball-${crypto.randomUUID()}`;
+      const timestamp = ball.timestamp || new Date().toISOString();
+
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const matchRow = db
+          .prepare('SELECT last_seq, cycle FROM matches WHERE id = ?')
+          .get(ball.matchId);
+        if (!matchRow) {
+          throw new Error(`Match not found: ${ball.matchId}`);
+        }
+        const seq = matchRow.last_seq + 1;
+        const cycle = ball.cycle ?? matchRow.cycle;
+
+        db.prepare(
+          `INSERT INTO balls (
+            id, match_id, cycle, seq, innings, over, ball_in_over, is_legal,
+            extra_type, batter_runs, extras, total_runs, is_wicket, wicket_type,
+            dismissed_batter, batter, non_striker, bowler, commentary, ai_generated, timestamp
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          id,
+          ball.matchId,
+          cycle,
+          seq,
+          ball.innings,
+          ball.over,
+          ball.ballInOver,
+          ball.isLegal ? 1 : 0,
+          ball.extraType || null,
+          ball.batterRuns || 0,
+          ball.extras || 0,
+          ball.totalRuns || 0,
+          ball.isWicket ? 1 : 0,
+          ball.wicketType || null,
+          ball.dismissedBatter || null,
+          ball.batter,
+          ball.nonStriker,
+          ball.bowler,
+          ball.commentary || '',
+          ball.aiGenerated ? 1 : 0,
+          timestamp
+        );
+
+        db.prepare(
+          'UPDATE matches SET last_seq = ?, updated_at = ? WHERE id = ?'
+        ).run(seq, timestamp, ball.matchId);
+
+        db.exec('COMMIT');
+        return mapBall(db.prepare('SELECT * FROM balls WHERE id = ?').get(id));
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    },
+
+    updateBallCommentary(ballId, commentary, aiGenerated = true) {
+      db.prepare(
+        'UPDATE balls SET commentary = ?, ai_generated = ? WHERE id = ?'
+      ).run(commentary, aiGenerated ? 1 : 0, ballId);
+      return mapBall(db.prepare('SELECT * FROM balls WHERE id = ?').get(ballId));
+    },
+
+    // Predictions
+    createPrediction({ matchId, cycle, userId, innings, over, bucket }) {
+      const id = `pred-${crypto.randomUUID()}`;
+      const now = new Date().toISOString();
+      db.prepare(
+        `INSERT INTO predictions (id, match_id, cycle, user_id, innings, over, bucket, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(id, matchId, cycle, userId, innings, over, bucket, now);
+      return db.prepare('SELECT * FROM predictions WHERE id = ?').get(id);
+    },
+
+    getUserPredictions(matchId, userId, cycle = null) {
+      if (cycle !== null) {
+        return db
+          .prepare(
+            `SELECT * FROM predictions
+             WHERE match_id = ? AND user_id = ? AND cycle = ?
+             ORDER BY innings DESC, over DESC`
+          )
+          .all(matchId, userId, cycle);
+      }
+      return db
+        .prepare(
+          `SELECT * FROM predictions
+           WHERE match_id = ? AND user_id = ?
+           ORDER BY created_at DESC`
+        )
+        .all(matchId, userId);
+    },
+
+    getUnscoredPredictionsForOver(matchId, cycle, innings, over) {
+      return db
+        .prepare(
+          `SELECT * FROM predictions
+           WHERE match_id = ? AND cycle = ? AND innings = ? AND over = ? AND scored = 0`
+        )
+        .all(matchId, cycle, innings, over);
+    },
+
+    scorePredictionRow(id, points, actualRuns, actualBucket) {
+      const now = new Date().toISOString();
+      db.prepare(
+        `UPDATE predictions
+         SET scored = 1, points = ?, actual_runs = ?, actual_bucket = ?, scored_at = ?
+         WHERE id = ?`
+      ).run(points, actualRuns, actualBucket, now, id);
+    },
+
+    getLeaderboard(matchId) {
+      const rows = db
+        .prepare(
+          `SELECT
+             u.id AS user_id,
+             u.name AS name,
+             COALESCE(SUM(CASE WHEN p.scored = 1 THEN p.points ELSE 0 END), 0) AS points,
+             COALESCE(SUM(CASE WHEN p.scored = 1 AND p.points = 10 THEN 1 ELSE 0 END), 0) AS exact_hits,
+             COALESCE(SUM(CASE WHEN p.scored = 1 AND p.points = 3 THEN 1 ELSE 0 END), 0) AS near_hits,
+             COUNT(p.id) AS predictions_count,
+             COALESCE(SUM(CASE WHEN p.scored = 1 THEN 1 ELSE 0 END), 0) AS scored_count
+           FROM predictions p
+           JOIN users u ON u.id = p.user_id
+           WHERE p.match_id = ?
+           GROUP BY u.id, u.name
+           ORDER BY points DESC, exact_hits DESC, near_hits DESC, u.name ASC`
+        )
+        .all(matchId);
+
+      return rows.map((row, idx) => ({
+        rank: idx + 1,
+        userId: row.user_id,
+        name: row.name,
+        points: Number(row.points),
+        exactHits: Number(row.exact_hits),
+        nearHits: Number(row.near_hits),
+        predictionsCount: Number(row.predictions_count),
+        scoredCount: Number(row.scored_count),
+      }));
+    },
+
+    // Chat
+    insertChatMessage({ matchId, userId, userName, userRole, text }) {
+      const id = `msg-${crypto.randomUUID()}`;
+      const now = new Date().toISOString();
+      db.prepare(
+        `INSERT INTO chat_messages (id, match_id, user_id, user_name, user_role, text, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).run(id, matchId, userId, userName, userRole, text, now);
+      return {
+        id,
+        matchId,
+        userId,
+        userName,
+        userRole,
+        text,
+        createdAt: now,
+      };
+    },
+
+    getRecentChatMessages(matchId, limit = 50) {
+      const rows = db
+        .prepare(
+          `SELECT id, match_id, user_id, user_name, user_role, text, created_at
+           FROM chat_messages
+           WHERE match_id = ?
+           ORDER BY created_at DESC
+           LIMIT ?`
+        )
+        .all(matchId, limit)
+        .reverse();
+
+      return rows.map((r) => ({
+        id: r.id,
+        matchId: r.match_id,
+        userId: r.user_id,
+        userName: r.user_name,
+        userRole: r.user_role,
+        text: r.text,
+        createdAt: r.created_at,
+      }));
+    },
+
+    // Innings Summaries (G2)
+    saveInningsSummary({ matchId, cycle, innings, teamName, scoreLine, summary, highlights }) {
+      const id = `sum-${crypto.randomUUID()}`;
+      const now = new Date().toISOString();
+      db.prepare(
+        `INSERT INTO innings_summaries (id, match_id, cycle, innings, team_name, score_line, summary, highlights_json, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(match_id, cycle, innings) DO UPDATE SET
+           summary = excluded.summary,
+           highlights_json = excluded.highlights_json`
+      ).run(
+        id,
+        matchId,
+        cycle,
+        innings,
+        teamName,
+        scoreLine,
+        summary,
+        JSON.stringify(highlights),
+        now
+      );
+      return {
+        matchId,
+        cycle,
+        innings,
+        teamName,
+        scoreLine,
+        summary,
+        highlights,
+        createdAt: now,
+      };
+    },
+
+    getInningsSummaries(matchId, cycle = null) {
+      const rows =
+        cycle !== null
+          ? db
+              .prepare(
+                `SELECT * FROM innings_summaries WHERE match_id = ? AND cycle = ? ORDER BY innings ASC`
+              )
+              .all(matchId, cycle)
+          : db
+              .prepare(
+                `SELECT * FROM innings_summaries WHERE match_id = ? ORDER BY cycle DESC, innings ASC LIMIT 10`
+              )
+              .all(matchId);
+
+      return rows.map((r) => ({
+        id: r.id,
+        matchId: r.match_id,
+        cycle: r.cycle,
+        innings: r.innings,
+        teamName: r.team_name,
+        scoreLine: r.score_line,
+        summary: r.summary,
+        highlights: JSON.parse(r.highlights_json),
+        createdAt: r.created_at,
+      }));
+    },
+
+    close() {
+      db.close();
+    },
+  };
+}
