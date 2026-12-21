@@ -1,0 +1,433 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import cors from 'cors';
+import {
+  hashPassword,
+  verifyPassword,
+  sanitizeUser,
+  signToken,
+  createAuthMiddleware,
+} from './auth.js';
+import { computeMatchState, buildMatchFacts } from './cricket.js';
+import {
+  isValidBucket,
+  isOverLocked,
+  getNextPredictableOver,
+} from './predictions.js';
+import { moderateMessage } from './moderation.js';
+import { createSlidingWindowLimiter } from './ratelimit.js';
+
+export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
+  const app = express();
+  const { optionalAuth, requireAuth, requireRole } = createAuthMiddleware({
+    db,
+    config,
+  });
+
+  const chatLimiter = createSlidingWindowLimiter({
+    max: config.chatRateLimitMax,
+    windowMs: config.chatRateLimitWindowMs,
+  });
+
+  const allowedOrigins =
+    config.corsOrigin === '*'
+      ? true
+      : config.corsOrigin.split(',').map((s) => s.trim());
+
+  app.use(cors({ origin: allowedOrigins }));
+  app.use(express.json({ limit: '1mb' }));
+
+  // Helper to hydrate match object with live computed scorecard
+  function hydrateMatch(match) {
+    const cycleBalls = db.getCycleBalls(match.id, match.cycle);
+    const state = computeMatchState(match, cycleBalls);
+    const nextPredictableOver = getNextPredictableOver(state, match.maxOvers);
+    return {
+      ...match,
+      ...state,
+      nextPredictableOver,
+      inningsSummaries: db.getInningsSummaries(match.id, match.cycle),
+      lastBall:
+        cycleBalls.length > 0 ? cycleBalls[cycleBalls.length - 1] : null,
+    };
+  }
+
+  // -------------------------------------------------------
+  // Health Check
+  // -------------------------------------------------------
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'krikbuzz-live',
+      uptimeSec: Math.floor(process.uptime()),
+      aiProvider: aiService.provider,
+      pubsubMode: pubsub.mode,
+      wsClients: wsHub.getConnectedCount(),
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // -------------------------------------------------------
+  // Auth (M1)
+  // -------------------------------------------------------
+  app.post('/api/auth/signup', (req, res) => {
+    const { email, password, name } = req.body || {};
+
+    if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      return res.status(400).json({ error: 'Valid email is required' });
+    }
+    if (!password || typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    }
+    if (!name || typeof name !== 'string' || name.trim().length < 2) {
+      return res.status(400).json({ error: 'Name must be at least 2 characters' });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = db.getUserByEmail(normalizedEmail);
+    if (existing) {
+      return res.status(409).json({ error: 'An account with this email already exists' });
+    }
+
+    // Security: public signup ALWAYS creates role='fan' (never trust client-supplied role)
+    const userRow = db.createUser({
+      email: normalizedEmail,
+      passwordHash: hashPassword(password),
+      name: name.trim(),
+      role: 'fan',
+    });
+    const user = sanitizeUser(userRow);
+    const token = signToken(user, config);
+
+    return res.status(201).json({ token, user });
+  });
+
+  app.post('/api/auth/login', (req, res) => {
+    const { email, password } = req.body || {};
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required' });
+    }
+
+    const userRow = db.getUserByEmail(String(email).trim().toLowerCase());
+    if (!userRow || !verifyPassword(String(password), userRow.password_hash)) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    const user = sanitizeUser(userRow);
+    const token = signToken(user, config);
+    return res.json({ token, user });
+  });
+
+  app.get('/api/auth/me', requireAuth, (req, res) => {
+    return res.json({ user: req.user });
+  });
+
+  // -------------------------------------------------------
+  // Matches & Balls (M2)
+  // -------------------------------------------------------
+  app.get('/api/matches', (_req, res) => {
+    const matches = db.listMatches().map(hydrateMatch);
+    return res.json({ matches });
+  });
+
+  app.get('/api/matches/:id', (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    return res.json({ match: hydrateMatch(match) });
+  });
+
+  app.get('/api/matches/:id/balls', (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+
+    const sinceRaw = req.query.since;
+    const since =
+      sinceRaw !== undefined && sinceRaw !== '' && Number.isFinite(Number(sinceRaw))
+        ? Math.max(0, Math.floor(Number(sinceRaw)))
+        : 0;
+
+    const balls = db.getBallsSince(match.id, since);
+    return res.json({
+      matchId: match.id,
+      since,
+      lastSeq: match.lastSeq,
+      balls,
+    });
+  });
+
+  app.get('/api/matches/:id/innings-summaries', (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    return res.json({ summaries: db.getInningsSummaries(match.id, match.cycle) });
+  });
+
+  // -------------------------------------------------------
+  // Predictions & Leaderboard (M4)
+  // -------------------------------------------------------
+  app.post('/api/matches/:id/predictions', requireAuth, (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+
+    const innings = Number(req.body?.innings);
+    const over = Number(req.body?.over);
+    const bucket = String(req.body?.bucket || '').trim();
+
+    if (!Number.isInteger(innings) || (innings !== 1 && innings !== 2)) {
+      return res.status(400).json({ error: 'innings must be 1 or 2' });
+    }
+    if (!Number.isInteger(over) || over < 1 || over > match.maxOvers) {
+      return res.status(400).json({ error: `over must be an integer between 1 and ${match.maxOvers}` });
+    }
+    if (!isValidBucket(bucket)) {
+      return res.status(400).json({ error: 'bucket must be one of "0-5", "6-10", "11+"' });
+    }
+
+    const cycleBalls = db.getCycleBalls(match.id, match.cycle);
+    const matchState = computeMatchState(match, cycleBalls);
+    const lock = isOverLocked({
+      innings,
+      over,
+      cycleBalls,
+      matchState,
+      maxOvers: match.maxOvers,
+    });
+    if (lock.locked) {
+      return res.status(409).json({ error: lock.reason, locked: true });
+    }
+
+    try {
+      const row = db.createPrediction({
+        matchId: match.id,
+        cycle: match.cycle,
+        userId: req.user.id,
+        innings,
+        over,
+        bucket,
+      });
+
+      return res.status(201).json({
+        prediction: {
+          id: row.id,
+          matchId: row.match_id,
+          cycle: row.cycle,
+          innings: row.innings,
+          over: row.over,
+          bucket: row.bucket,
+          scored: Boolean(row.scored),
+          points: row.points,
+          actualRuns: row.actual_runs,
+          actualBucket: row.actual_bucket,
+          createdAt: row.created_at,
+        },
+      });
+    } catch (err) {
+      if (String(err.message).includes('UNIQUE constraint')) {
+        return res.status(409).json({
+          error: `You already submitted a prediction for innings ${innings}, over ${over}`,
+          duplicate: true,
+        });
+      }
+      throw err;
+    }
+  });
+
+  app.get('/api/matches/:id/predictions/me', requireAuth, (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+
+    const rows = db.getUserPredictions(match.id, req.user.id, match.cycle);
+    return res.json({
+      cycle: match.cycle,
+      predictions: rows.map((r) => ({
+        id: r.id,
+        innings: r.innings,
+        over: r.over,
+        bucket: r.bucket,
+        scored: Boolean(r.scored),
+        points: r.points,
+        actualRuns: r.actual_runs,
+        actualBucket: r.actual_bucket,
+        createdAt: r.created_at,
+      })),
+    });
+  });
+
+  app.get('/api/matches/:id/leaderboard', (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    return res.json({
+      matchId: match.id,
+      leaderboard: db.getLeaderboard(match.id),
+    });
+  });
+
+  // -------------------------------------------------------
+  // Fan Chat (M5)
+  // -------------------------------------------------------
+  app.get('/api/matches/:id/chat', (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    return res.json({ messages: db.getRecentChatMessages(match.id, 60) });
+  });
+
+  app.post('/api/matches/:id/chat', requireAuth, async (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+
+    const text = String(req.body?.text || '').trim();
+    if (!text) {
+      return res.status(400).json({ error: 'Chat message text is required' });
+    }
+    if (text.length > 300) {
+      return res.status(400).json({ error: 'Message cannot exceed 300 characters' });
+    }
+
+    // AI moderation (blocks abuse with HTTP 422 before consuming valid chat rate-limit quota)
+    const mod = await moderateMessage(text, aiService);
+    if (!mod.allowed) {
+      return res.status(422).json({
+        error: mod.reason,
+        flagged: true,
+        category: mod.category,
+        provider: mod.provider,
+      });
+    }
+
+    // Rate limit: 5 messages per 10 seconds per user per match
+    const rate = chatLimiter.check(`${match.id}:${req.user.id}`);
+    if (!rate.allowed) {
+      res.set('Retry-After', String(rate.retryAfterSec));
+      return res.status(429).json({
+        error: `Rate limit exceeded: max ${config.chatRateLimitMax} messages per ${Math.round(config.chatRateLimitWindowMs / 1000)} seconds`,
+        retryAfterSec: rate.retryAfterSec,
+      });
+    }
+
+    const message = db.insertChatMessage({
+      matchId: match.id,
+      userId: req.user.id,
+      userName: req.user.name,
+      userRole: req.user.role,
+      text,
+    });
+
+    await wsHub.broadcast({
+      type: 'chat',
+      matchId: match.id,
+      message,
+    });
+
+    return res.status(201).json({
+      message,
+      rateLimit: { remaining: rate.remaining, limit: rate.limit },
+    });
+  });
+
+  // -------------------------------------------------------
+  // Ask the Match AI (M6b)
+  // -------------------------------------------------------
+  app.post('/api/matches/:id/ask', optionalAuth, async (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+
+    const question = String(req.body?.question || '').trim();
+    if (!question) {
+      return res.status(400).json({ error: 'question is required' });
+    }
+    if (question.length > 500) {
+      return res.status(400).json({ error: 'Question cannot exceed 500 characters' });
+    }
+
+    const cycleBalls = db.getCycleBalls(match.id, match.cycle);
+    const state = computeMatchState(match, cycleBalls);
+    const facts = buildMatchFacts(match, state, cycleBalls);
+
+    const result = await aiService.askMatch(question, facts);
+    return res.json(result);
+  });
+
+  // -------------------------------------------------------
+  // Admin-Only Simulator Control (M1 & Contract)
+  // -------------------------------------------------------
+  app.post('/api/matches/:id/simulate', requireAuth, requireRole('admin'), async (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+
+    const body = req.body || {};
+    const action = body.action || 'ball';
+
+    if (action === 'pause') {
+      const updated = db.updateMatchStatus(match.id, 'paused');
+      await wsHub.broadcast({ type: 'status', matchId: match.id, status: 'paused' });
+      return res.json({ match: hydrateMatch(updated), status: 'paused' });
+    }
+
+    if (action === 'resume') {
+      const updated = db.updateMatchStatus(match.id, 'live');
+      await wsHub.broadcast({ type: 'status', matchId: match.id, status: 'live' });
+      return res.json({ match: hydrateMatch(updated), status: 'live' });
+    }
+
+    if (action === 'new_cycle') {
+      const updated = db.startNewMatchCycle(match.id);
+      const hydrated = hydrateMatch(updated);
+      await wsHub.broadcast({
+        type: 'cycle_reset',
+        matchId: match.id,
+        cycle: updated.cycle,
+        match: hydrated,
+      });
+      return res.json({ match: hydrated });
+    }
+
+    const count = Math.min(12, Math.max(1, Number(body.count || 1)));
+    const results = [];
+    for (let i = 0; i < count; i++) {
+      const simRes = await simulator.bowlOneBall(match.id, {
+        runs: body.runs,
+        isWicket: body.isWicket,
+        wicketType: body.wicketType,
+        extraType: body.extraType,
+      });
+      results.push(simRes);
+    }
+
+    const latest = results[results.length - 1];
+    return res.status(201).json({
+      simulatedCount: results.length,
+      ball: latest.ball,
+      balls: results.map((r) => r.ball),
+      match: latest.match,
+    });
+  });
+
+  // Unknown API route -> JSON 404
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found' });
+  });
+
+  // Serve built React PWA frontend when available
+  if (fs.existsSync(config.clientDistDir)) {
+    app.use(express.static(config.clientDistDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(config.clientDistDir, 'index.html'));
+    });
+  } else {
+    app.get('/', (_req, res) => {
+      res.json({
+        name: 'Krikbuzz Live API',
+        status: 'ok',
+        message: 'Frontend not built yet. Run `npm run build` from project root or `npm run dev` in client/.',
+      });
+    });
+  }
+
+  // Error handler
+  app.use((err, _req, res, _next) => {
+    console.error('[API Error]', err);
+    res.status(500).json({ error: 'Internal server error' });
+  });
+
+  return { app, chatLimiter };
+}

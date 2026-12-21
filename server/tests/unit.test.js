@@ -1,0 +1,140 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  formatOvers,
+  calcRunRate,
+  computeInningsScorecard,
+} from '../src/cricket.js';
+import {
+  bucketForRuns,
+  scorePrediction,
+  isOverLocked,
+} from '../src/predictions.js';
+import { ruleBasedModerate } from '../src/moderation.js';
+import {
+  generateRuleCommentary,
+  answerQuestionGrounded,
+  verifyNumericGrounding,
+} from '../src/ai.js';
+
+test('formatOvers counts legal balls only', () => {
+  assert.equal(formatOvers(0), '0.0');
+  assert.equal(formatOvers(1), '0.1');
+  assert.equal(formatOvers(5), '0.5');
+  assert.equal(formatOvers(6), '1.0');
+  assert.equal(formatOvers(10), '1.4');
+  assert.equal(formatOvers(30), '5.0');
+});
+
+test('calcRunRate computes exact cricket run rate', () => {
+  assert.equal(calcRunRate(0, 0), 0);
+  assert.equal(calcRunRate(12, 6), 12);
+  assert.equal(calcRunRate(9, 6), 9);
+  assert.equal(calcRunRate(10, 4), 15);
+});
+
+test('computeInningsScorecard handles wides, noballs, byes, wickets properly', () => {
+  const balls = [
+    { seq: 1, innings: 1, over: 1, ballInOver: 1, isLegal: true, extraType: null, batterRuns: 4, extras: 0, totalRuns: 4, isWicket: false, batter: 'Rohit Sharma', nonStriker: 'Virat Kohli', bowler: 'Mitchell Starc' },
+    { seq: 2, innings: 1, over: 1, ballInOver: 1, isLegal: false, extraType: 'wide', batterRuns: 0, extras: 1, totalRuns: 1, isWicket: false, batter: 'Rohit Sharma', nonStriker: 'Virat Kohli', bowler: 'Mitchell Starc' },
+    { seq: 3, innings: 1, over: 1, ballInOver: 2, isLegal: true, extraType: 'legbye', batterRuns: 0, extras: 2, totalRuns: 2, isWicket: false, batter: 'Rohit Sharma', nonStriker: 'Virat Kohli', bowler: 'Mitchell Starc' },
+    { seq: 4, innings: 1, over: 1, ballInOver: 3, isLegal: true, extraType: null, batterRuns: 0, extras: 0, totalRuns: 0, isWicket: true, wicketType: 'bowled', dismissedBatter: 'Rohit Sharma', batter: 'Rohit Sharma', nonStriker: 'Virat Kohli', bowler: 'Mitchell Starc' },
+  ];
+
+  const sc = computeInningsScorecard(balls, 5, null);
+  assert.equal(sc.runs, 7);
+  assert.equal(sc.wickets, 1);
+  assert.equal(sc.legalBalls, 3); // wide excluded!
+  assert.equal(sc.overs, '0.3');
+  assert.equal(sc.runRate, 14);
+  assert.equal(sc.extras.wides, 1);
+  assert.equal(sc.extras.legbyes, 2);
+  assert.equal(sc.extras.total, 3);
+  assert.equal(sc.fours, 1);
+  // Leg byes are NOT charged to bowler
+  assert.equal(sc.bowling[0].runs, 5);
+  assert.equal(sc.bowling[0].wickets, 1);
+  // Wide is NOT counted as ball faced by batter
+  assert.equal(sc.batting[0].balls, 3);
+  assert.equal(sc.batting[0].out, true);
+});
+
+test('predictions bucket & scoring rules (10 exact / 3 adjacent / 0 miss)', () => {
+  assert.equal(bucketForRuns(0), '0-5');
+  assert.equal(bucketForRuns(5), '0-5');
+  assert.equal(bucketForRuns(6), '6-10');
+  assert.equal(bucketForRuns(10), '6-10');
+  assert.equal(bucketForRuns(11), '11+');
+  assert.equal(bucketForRuns(24), '11+');
+
+  assert.equal(scorePrediction('0-5', 4).points, 10);
+  assert.equal(scorePrediction('0-5', 8).points, 3);
+  assert.equal(scorePrediction('0-5', 14).points, 0);
+
+  assert.equal(scorePrediction('6-10', 7).points, 10);
+  assert.equal(scorePrediction('6-10', 3).points, 3);
+  assert.equal(scorePrediction('6-10', 12).points, 3);
+
+  assert.equal(scorePrediction('11+', 15).points, 10);
+  assert.equal(scorePrediction('11+', 9).points, 3);
+  assert.equal(scorePrediction('11+', 2).points, 0);
+});
+
+test('isOverLocked locks started overs and keeps future overs open', () => {
+  const state = {
+    innings1: { isComplete: false },
+    innings2: { isComplete: false },
+  };
+  const cycleBalls = [{ innings: 1, over: 1, seq: 1 }];
+  assert.equal(isOverLocked({ innings: 1, over: 1, cycleBalls, matchState: state, maxOvers: 5 }).locked, true);
+  assert.equal(isOverLocked({ innings: 1, over: 2, cycleBalls, matchState: state, maxOvers: 5 }).locked, false);
+});
+
+test('moderation blocks abuse & obfuscated profanity while allowing friendly banter', () => {
+  assert.equal(ruleBasedModerate('What a six by Kohli!!').allowed, true);
+  assert.equal(ruleBasedModerate('IND needs to bowl tighter lines here').allowed, true);
+  assert.equal(ruleBasedModerate('you are an idiot').allowed, false);
+  assert.equal(ruleBasedModerate('f*ck this bowler').allowed, false);
+  assert.equal(ruleBasedModerate('kys loser').allowed, false);
+});
+
+test('AI commentary and Q&A stay strictly grounded and refuse out-of-scope questions', () => {
+  const comm = generateRuleCommentary(
+    { over: 1, ballInOver: 2, batter: 'Virat Kohli', bowler: 'Pat Cummins', batterRuns: 6, extras: 0, totalRuns: 6, extraType: null, isWicket: false },
+    { runs: 10, wickets: 0 }
+  );
+  assert.match(comm, /SIX/);
+  assert.match(comm, /Virat Kohli/);
+  assert.match(comm, /10\/0/);
+
+  const facts = {
+    title: 'IND vs AUS',
+    activeInnings: 1,
+    totalBallsRecorded: 6,
+    target: null,
+    resultText: null,
+    topScorer: { name: 'Rohit Sharma', team: 'IND', runs: 14, balls: 6, fours: 2, sixes: 1, strikeRate: 233.33, out: false, dismissal: 'not out' },
+    topWicketTaker: { name: 'Mitchell Starc', team: 'AUS', wickets: 1, runs: 14, overs: '1.0', economy: 14 },
+    totalFours: 2,
+    totalSixes: 1,
+    totalExtras: 0,
+    totalDotBalls: 1,
+    innings1: { shortName: 'IND', team: 'India', runs: 14, wickets: 0, overs: '1.0', runRate: 14, fours: 2, sixes: 1, dotBalls: 1, extras: { total: 0, wides: 0, noballs: 0, byes: 0, legbyes: 0 }, batting: [], bowling: [], oversSummary: [], fallOfWickets: [] },
+    innings2: { shortName: 'AUS', team: 'Australia', runs: 0, wickets: 0, overs: '0.0', runRate: 0, fours: 0, sixes: 0, dotBalls: 0, extras: { total: 0, wides: 0, noballs: 0, byes: 0, legbyes: 0 }, batting: [], bowling: [], oversSummary: [], fallOfWickets: [] },
+  };
+
+  const ans = answerQuestionGrounded('Who is the top scorer?', facts);
+  assert.match(ans.answer, /Rohit Sharma/);
+  assert.match(ans.answer, /14/);
+  assert.equal(ans.refused, false);
+
+  const weatherRefusal = answerQuestionGrounded('What is the weather forecast at Wankhede?', facts);
+  assert.equal(weatherRefusal.refused, true);
+
+  const speedRefusal = answerQuestionGrounded('What was the ball speed of the last delivery in kmph?', facts);
+  assert.equal(speedRefusal.refused, true);
+
+  // Numeric hallucination guardrail
+  assert.equal(verifyNumericGrounding('Rohit scored 14 runs off 6 balls.', facts).grounded, true);
+  assert.equal(verifyNumericGrounding('Rohit scored 89 runs at 152 kmph.', facts).grounded, false);
+});

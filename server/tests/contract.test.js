@@ -1,0 +1,324 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import WebSocket from 'ws';
+import { startServer } from '../src/index.js';
+
+let ctx;
+
+async function req(path, { method = 'GET', body, token } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${ctx.baseUrl}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data, headers: res.headers };
+}
+
+function connectWs(query = '') {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${ctx.wsUrl}${query}`);
+    const messages = [];
+    ws.on('message', (raw) => {
+      try {
+        messages.push({ msg: JSON.parse(raw.toString()), at: Date.now() });
+      } catch {
+        // ignore
+      }
+    });
+    ws.on('open', () => resolve({ ws, messages }));
+    ws.on('error', reject);
+  });
+}
+
+test.before(async () => {
+  ctx = await startServer({
+    port: 0,
+    dbPath: ':memory:',
+    simulatorEnabled: false,
+    redisUrl: '',
+    geminiApiKey: '',
+    groqApiKey: '',
+    openrouterApiKey: '',
+    openaiApiKey: '',
+  });
+});
+
+test.after(async () => {
+  await ctx.close();
+});
+
+test('contract: GET /api/health returns { status: "ok" }', async () => {
+  const { status, data } = await req('/api/health');
+  assert.equal(status, 200);
+  assert.equal(data.status, 'ok');
+});
+
+test('contract: auth signup/login, role enforcement (fan cannot escalate or simulate)', async () => {
+  // Attempt to pass role: "admin" during public signup — must STILL be "fan"
+  const signup = await req('/api/auth/signup', {
+    method: 'POST',
+    body: {
+      email: 'alice@test.com',
+      password: 'password123',
+      name: 'Alice',
+      role: 'admin',
+    },
+  });
+  assert.equal(signup.status, 201);
+  assert.ok(signup.data.token);
+  assert.equal(signup.data.user.role, 'fan');
+  const fanToken = signup.data.token;
+
+  // Duplicate email rejected
+  const dup = await req('/api/auth/signup', {
+    method: 'POST',
+    body: { email: 'alice@test.com', password: 'password123', name: 'Alice' },
+  });
+  assert.equal(dup.status, 409);
+
+  // Login succeeds
+  const login = await req('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'alice@test.com', password: 'password123' },
+  });
+  assert.equal(login.status, 200);
+  assert.ok(login.data.token);
+
+  // Unauthenticated simulate -> 401
+  const noAuth = await req('/api/matches/demo/simulate', { method: 'POST' });
+  assert.equal(noAuth.status, 401);
+
+  // Fan simulate -> 403
+  const fanSim = await req('/api/matches/demo/simulate', {
+    method: 'POST',
+    token: fanToken,
+  });
+  assert.equal(fanSim.status, 403);
+
+  // Admin login + simulate -> 201
+  const adminLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { email: ctx.config.adminEmail, password: ctx.config.adminPassword },
+  });
+  assert.equal(adminLogin.status, 200);
+  assert.equal(adminLogin.data.user.role, 'admin');
+
+  const adminToken = adminLogin.data.token;
+  const sim = await req('/api/matches/demo/simulate', {
+    method: 'POST',
+    token: adminToken,
+    body: { runs: 4 },
+  });
+  assert.equal(sim.status, 201);
+  assert.equal(sim.data.ball.seq, 1);
+  assert.equal(sim.data.ball.totalRuns, 4);
+});
+
+test('contract: predictions locking, no double prediction, scoring & leaderboard', async () => {
+  const adminLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { email: ctx.config.adminEmail, password: ctx.config.adminPassword },
+  });
+  const adminToken = adminLogin.data.token;
+
+  const fanLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'alice@test.com', password: 'password123' },
+  });
+  const fanToken = fanLogin.data.token;
+
+  // Over 1 already has 1 ball -> MUST be locked (409)
+  const locked = await req('/api/matches/demo/predictions', {
+    method: 'POST',
+    token: fanToken,
+    body: { innings: 1, over: 1, bucket: '6-10' },
+  });
+  assert.equal(locked.status, 409);
+
+  // Over 2 has not started -> allowed! Pick 6-10
+  const pick = await req('/api/matches/demo/predictions', {
+    method: 'POST',
+    token: fanToken,
+    body: { innings: 1, over: 2, bucket: '6-10' },
+  });
+  assert.equal(pick.status, 201);
+
+  // Duplicate prediction for same over -> 409
+  const doublePick = await req('/api/matches/demo/predictions', {
+    method: 'POST',
+    token: fanToken,
+    body: { innings: 1, over: 2, bucket: '11+' },
+  });
+  assert.equal(doublePick.status, 409);
+
+  // Finish over 1 (5 more legal balls)
+  for (let i = 0; i < 5; i++) {
+    await req('/api/matches/demo/simulate', {
+      method: 'POST',
+      token: adminToken,
+      body: { runs: 1 },
+    });
+  }
+
+  // Bowl over 2 with 6 singles + 1 two = 8 runs (exact match for 6-10 -> 10 pts!)
+  const over2Runs = [1, 1, 1, 1, 2, 2]; // sum = 8
+  for (const r of over2Runs) {
+    await req('/api/matches/demo/simulate', {
+      method: 'POST',
+      token: adminToken,
+      body: { runs: r },
+    });
+  }
+
+  const lb = await req('/api/matches/demo/leaderboard');
+  assert.equal(lb.status, 200);
+  const alice = lb.data.leaderboard.find((r) => r.name === 'Alice');
+  assert.ok(alice);
+  assert.equal(alice.points, 10);
+  assert.equal(alice.exactHits, 1);
+});
+
+test('contract: fan chat rate limit (5 / 10s) and AI moderation (422)', async () => {
+  const bob = await req('/api/auth/signup', {
+    method: 'POST',
+    body: { email: 'bob@test.com', password: 'password123', name: 'Bob' },
+  });
+  const token = bob.data.token;
+
+  // Abusive message -> HTTP 422
+  const blocked = await req('/api/matches/demo/chat', {
+    method: 'POST',
+    token,
+    body: { text: 'you are an idiot and stfu' },
+  });
+  assert.equal(blocked.status, 422);
+  assert.equal(blocked.data.flagged, true);
+
+  // 5 clean messages succeed (201)
+  for (let i = 1; i <= 5; i++) {
+    const ok = await req('/api/matches/demo/chat', {
+      method: 'POST',
+      token,
+      body: { text: `Go India cheer #${i}` },
+    });
+    assert.equal(ok.status, 201);
+  }
+
+  // 6th message within 10s -> HTTP 429
+  const limited = await req('/api/matches/demo/chat', {
+    method: 'POST',
+    token,
+    body: { text: 'One too many messages!' },
+  });
+  assert.equal(limited.status, 429);
+});
+
+test('contract: GET /api/matches/:id/balls?since=<seq> and Ask the Match grounding', async () => {
+  const list = await req('/api/matches');
+  assert.equal(list.status, 200);
+  assert.ok(list.data.matches.some((m) => m.id === 'demo'));
+
+  const ballsAfter5 = await req('/api/matches/demo/balls?since=5');
+  assert.equal(ballsAfter5.status, 200);
+  assert.ok(ballsAfter5.data.balls.length > 0);
+  assert.ok(ballsAfter5.data.balls.every((b) => b.seq > 5));
+
+  // Verify strictly increasing seq
+  for (let i = 1; i < ballsAfter5.data.balls.length; i++) {
+    assert.ok(ballsAfter5.data.balls[i].seq > ballsAfter5.data.balls[i - 1].seq);
+  }
+
+  // Ask grounded stat
+  const askTop = await req('/api/matches/demo/ask', {
+    method: 'POST',
+    body: { question: 'Who is the top scorer?' },
+  });
+  assert.equal(askTop.status, 200);
+  assert.ok(typeof askTop.data.answer === 'string' && askTop.data.answer.length > 5);
+  assert.equal(askTop.data.refused, false);
+
+  // Ask unanswerable question -> must refuse cleanly
+  const askBad = await req('/api/matches/demo/ask', {
+    method: 'POST',
+    body: { question: 'What is the ball speed and weather forecast?' },
+  });
+  assert.equal(askBad.status, 200);
+  assert.equal(askBad.data.refused, true);
+});
+
+test('realtime: 50 concurrent WebSocket clients receive every ball within 1s + reconnect replay', async () => {
+  const adminLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { email: ctx.config.adminEmail, password: ctx.config.adminPassword },
+  });
+  const adminToken = adminLogin.data.token;
+
+  // Connect 50 clients simultaneously
+  const clients = await Promise.all(
+    Array.from({ length: 50 }, () => connectWs('?matchId=demo'))
+  );
+
+  // Wait briefly for all snapshots
+  await new Promise((r) => setTimeout(r, 80));
+
+  const startTs = Date.now();
+  const simRes = await req('/api/matches/demo/simulate', {
+    method: 'POST',
+    token: adminToken,
+    body: { runs: 6 },
+  });
+  assert.equal(simRes.status, 201);
+  const targetSeq = simRes.data.ball.seq;
+
+  // Wait up to 1000ms for ALL 50 clients to receive targetSeq
+  await new Promise((resolve) => {
+    const check = setInterval(() => {
+      const receivedAll = clients.every((c) =>
+        c.messages.some((m) => m.msg.type === 'ball' && m.msg.seq === targetSeq)
+      );
+      if (receivedAll || Date.now() - startTs > 1000) {
+        clearInterval(check);
+        resolve();
+      }
+    }, 10);
+  });
+
+  let maxLatencyMs = 0;
+  for (const c of clients) {
+    const ballFrame = c.messages.find(
+      (m) => m.msg.type === 'ball' && m.msg.seq === targetSeq
+    );
+    assert.ok(ballFrame, 'Client missed live ball broadcast');
+    const latency = ballFrame.at - startTs;
+    if (latency > maxLatencyMs) maxLatencyMs = latency;
+    assert.ok(latency < 1000, `Latency ${latency}ms exceeded 1000ms`);
+  }
+
+  // Test reconnect replay: disconnect before 3 balls are bowled, reconnect with since=<targetSeq>
+  for (const c of clients) c.ws.close();
+
+  const missedSeqs = [];
+  for (let i = 0; i < 3; i++) {
+    const r = await req('/api/matches/demo/simulate', {
+      method: 'POST',
+      token: adminToken,
+      body: { runs: 2 },
+    });
+    missedSeqs.push(r.data.ball.seq);
+  }
+
+  const reconnected = await connectWs(`?matchId=demo&since=${targetSeq}`);
+  await new Promise((r) => setTimeout(r, 150));
+
+  const replayedBalls = reconnected.messages
+    .filter((m) => m.msg.type === 'ball')
+    .map((m) => m.msg.seq);
+
+  assert.deepEqual(replayedBalls, missedSeqs, 'Reconnected client must receive exact missed balls in order');
+  reconnected.ws.close();
+
+  console.log(`   [Perf] 50-client WS fan-out max latency: ${maxLatencyMs}ms`);
+});
