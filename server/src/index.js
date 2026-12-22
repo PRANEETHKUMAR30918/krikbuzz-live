@@ -15,6 +15,8 @@ export async function startServer(configOverrides = {}) {
 
   const server = http.createServer();
   const wsHub = createWsHub({ server, db, pubsub });
+  // Do not accept HTTP/WS traffic until cross-instance event subscription is ready.
+  await wsHub.ready;
   const simulator = createSimulator({ db, wsHub, aiService, config });
   const { app, chatLimiter } = createApp({
     db,
@@ -69,8 +71,6 @@ if (isMain) {
       console.log(`🏏 Krikbuzz Live listening on ${ctx.baseUrl} (WS: ${ctx.wsUrl})`);
       console.log(`   AI Provider : ${ctx.aiService.provider}`);
       console.log(`   Pub/Sub Mode: ${ctx.pubsub.mode}`);
-      console.log(`   Seeded Admin: ${ctx.config.adminEmail} / ${ctx.config.adminPassword}`);
-      console.log(`   Seeded Fan  : ${ctx.config.fanEmail} / ${ctx.config.fanPassword}`);
 
       const shutdown = async () => {
         console.log('\nShutting down Krikbuzz Live...');
