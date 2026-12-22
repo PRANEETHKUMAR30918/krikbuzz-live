@@ -1,0 +1,74 @@
+# Architecture — Krikbuzz Live
+
+## System overview
+
+```mermaid
+flowchart LR
+  Browser[React + Vite PWA] <-->|HTTP JSON| API[Express API]
+  Browser <-->|WebSocket /ws| WS[WebSocket hub]
+  API --> DB[(SQLite database)]
+  WS --> DB
+  API --> AI[AI service]
+  Simulator[Demo / admin simulator] --> DB
+  Simulator --> WS
+  WS <--> Bus[Pub/Sub adapter]
+  Bus -. optional Redis .-> Other[Other API process]
+```
+
+The browser uses the same-origin API and WebSocket endpoints in production. Vite proxies `/api` and `/ws` to the local API during development. The server serves the built client from `client/dist` when that directory exists.
+
+## Main components
+
+- `server/src/index.js`: composition root; creates config, database, pub/sub, AI service, WebSocket hub, simulator and Express app.
+- `server/src/app.js`: HTTP routes, authentication/role checks, prediction submission, chat moderation/rate limits and Ask the Match.
+- `server/src/db.js`: SQLite schema, seed data and persistence operations.
+- `server/src/cricket.js`: scorecard and match-state calculations from recorded deliveries.
+- `server/src/simulator.js`: demo and admin-triggered delivery generation, score settlement and AI commentary orchestration.
+- `server/src/wsHub.js`: WebSocket room membership, snapshot, replay, live event fan-out and heartbeat.
+- `server/src/pubsub.js`: in-process EventEmitter by default, Redis Pub/Sub when `REDIS_URL` is configured.
+- `server/src/ai.js`: provider adapters, deterministic fallback answers, commentary, innings summary and numeric grounding checks.
+- `server/src/auth.js`: scrypt password hashing, JWT signing/verification and role resolution.
+- `server/src/predictions.js`: prediction bucket validation, lock rules and settlement scoring.
+- `server/src/moderation.js`: deterministic chat filter plus optional remote AI moderation.
+- `server/src/ratelimit.js`: per-process sliding-window chat rate limiter.
+
+## Data model
+
+- `users`: unique email, scrypt password hash, name and server-controlled role.
+- `matches`: teams, format, status, cycle and last assigned delivery sequence.
+- `balls`: immutable delivery facts; unique `(match_id, seq)`; cycle identifies the current innings/match run.
+- `predictions`: one row per `(match_id, cycle, user_id, innings, over)`; points are set when an over settles.
+- `chat_messages`: persistent match chat entries.
+- `innings_summaries`: generated summary and three highlights per completed innings.
+
+The scorecard is derived from stored ball records. Legal-ball count, not raw delivery count, determines overs and run rate.
+
+## Realtime ordering and reconnect
+
+A WebSocket client connects to `/ws?matchId=<id>`. On reconnect it includes `since=<lastSeq>`. The server adds the socket to its room in replaying mode before reading history. Live ball events are buffered while persisted history is replayed in ascending sequence order. The buffer is then sorted and deduplicated against the last replayed sequence before the socket enters live mode.
+
+The sequence is monotonically increasing per match and is not reset when a new cycle begins. The cycle field scopes scorecards and predictions. REST replay uses `GET /api/matches/:id/balls?since=<seq>`.
+
+## AI trust boundaries
+
+The AI service receives match facts calculated from persisted ball data. Deterministic scope checks and a numeric-grounding check protect Ask the Match; unsupported questions should be refused or answered with the deterministic fallback. Commentary is first generated from delivery facts so the live event does not wait for a remote model. Remote commentary may arrive later as a `commentary_update` event. Provider keys are server-side environment variables and must never be placed in the client bundle.
+
+## Security
+
+- Public signup always creates a fan; admin-only simulator routes check the role on the server.
+- Passwords are salted and hashed with Node.js scrypt; JWTs are verified against the current database user.
+- Production startup rejects missing/weak JWT and admin/fan credentials and wildcard CORS.
+- Use unique secrets and passwords in deployment. Never commit `.env` or real provider keys.
+- Current chat rate limiting is process-local. It is not a distributed limit across multiple server instances.
+
+## Deployment and scaling trade-offs
+
+The current persistence implementation is SQLite using Node's built-in `node:sqlite` module. It is suitable for a compact single-instance demonstration and avoids an external database service. Deployments must attach a persistent writable volume to the directory containing the SQLite file; an ephemeral filesystem will lose data on restart.
+
+Redis Pub/Sub can distribute WebSocket events between processes, but it does **not** make separate SQLite files a shared database, coordinate writes to one SQLite file safely across hosts, elect a single simulator leader, or distribute the in-memory chat rate limiter. Therefore the included Redis adapter is not, by itself, a complete multi-instance deployment. Do not claim G1 horizontal scaling as production-ready on this architecture.
+
+A robust multi-instance design should migrate persistence to PostgreSQL, use Redis Pub/Sub (or a durable stream) for fan-out, use a database advisory lock or dedicated worker for single simulator ownership, and use Redis-backed rate limiting. This is a deliberate future scaling boundary rather than a hidden guarantee.
+
+## Verification
+
+Run the commands in the README. GitHub Actions runs server tests and a client production build on pushes to `main` and `round2-hardening`, and on pull requests to `main`. Performance claims should be made only from a recorded CI or deployment run, not inferred from test source code.
