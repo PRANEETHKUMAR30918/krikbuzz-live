@@ -235,8 +235,24 @@ export function answerQuestionGrounded(question, facts) {
     };
   }
 
-  // Last ball
-  if (/\b(last\s*ball|latest\s*ball|previous\s*ball|what\s*just\s*happened)\b/i.test(ql)) {
+  // Current batters and bowler at the crease
+  if (/\b(current\s*batters?|batters?\s*at\s*the\s*crease|who(?:'s|\s+is)\s*batting|who(?:'s|\s+is)\s*at\s*the\s*crease|current\s*bowler|who(?:'s|\s+is)\s*bowling|bowling\s*now)\b/i.test(ql)) {
+    const atCrease = activeInn.batting.filter((b) => !b.out);
+    const currentBowler = facts.lastBall?.bowler || null;
+    const batterText = atCrease.length
+      ? atCrease.map((b) => `${b.name}: ${b.runs} (${b.balls})`).join('; ')
+      : 'No active batter figures are recorded';
+    const bowlerText = currentBowler || 'No current bowler is recorded';
+    return {
+      answer: `${activeInn.shortName} at the crease: ${batterText}. Current bowler: ${bowlerText}.`,
+      grounded: true,
+      refused: false,
+      sources: ['active-innings.batting', 'lastBall.bowler'],
+    };
+  }
+
+  // Last ball / latest delivery
+  if (/\b(last\s*ball|latest\s*ball|previous\s*ball|what\s*just\s*happened|most\s*recent\s*delivery|most\s*recent\s*ball|latest\s*delivery|last\s*delivery|recent\s*delivery)\b/i.test(ql)) {
     const lb = facts.lastBall;
     return {
       answer: `Latest delivery (#${lb.seq}): ${lb.commentary}`,
