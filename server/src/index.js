@@ -69,8 +69,6 @@ if (isMain) {
       console.log(`🏏 Krikbuzz Live listening on ${ctx.baseUrl} (WS: ${ctx.wsUrl})`);
       console.log(`   AI Provider : ${ctx.aiService.provider}`);
       console.log(`   Pub/Sub Mode: ${ctx.pubsub.mode}`);
-      console.log(`   Seeded Admin: ${ctx.config.adminEmail} / ${ctx.config.adminPassword}`);
-      console.log(`   Seeded Fan  : ${ctx.config.fanEmail} / ${ctx.config.fanPassword}`);
 
       const shutdown = async () => {
         console.log('\nShutting down Krikbuzz Live...');
