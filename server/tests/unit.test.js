@@ -4,6 +4,8 @@ import {
   formatOvers,
   calcRunRate,
   computeInningsScorecard,
+  computeMatchState,
+  buildMatchFacts,
 } from '../src/cricket.js';
 import {
   bucketForRuns,
@@ -31,6 +33,42 @@ test('calcRunRate computes exact cricket run rate', () => {
   assert.equal(calcRunRate(12, 6), 12);
   assert.equal(calcRunRate(9, 6), 9);
   assert.equal(calcRunRate(10, 4), 15);
+});
+
+
+test('buildMatchFacts assigns bowling figures to the opposing team', () => {
+  const match = {
+    id: 'team-attribution',
+    title: 'IND vs AUS',
+    venue: 'Wankhede Stadium',
+    format: 'T5',
+    maxOvers: 5,
+    status: 'live',
+    cycle: 1,
+    teamA: { name: 'India', shortName: 'IND' },
+    teamB: { name: 'Australia', shortName: 'AUS' },
+  };
+  const balls = [
+    {
+      seq: 1, innings: 1, over: 1, ballInOver: 1, isLegal: true,
+      extraType: null, batterRuns: 0, extras: 0, totalRuns: 0,
+      isWicket: false, batter: 'Rohit Sharma', nonStriker: 'Virat Kohli',
+      bowler: 'Mitchell Starc',
+    },
+    {
+      seq: 2, innings: 2, over: 1, ballInOver: 1, isLegal: true,
+      extraType: null, batterRuns: 0, extras: 0, totalRuns: 0,
+      isWicket: true, wicketType: 'bowled', dismissedBatter: 'Travis Head',
+      batter: 'Travis Head', nonStriker: 'Steve Smith', bowler: 'Axar Patel',
+    },
+  ];
+  const state = computeMatchState(match, balls);
+  const facts = buildMatchFacts(match, state, balls);
+
+  assert.equal(facts.topWicketTaker.name, 'Axar Patel');
+  assert.equal(facts.topWicketTaker.team, 'IND');
+  const answer = answerQuestionGrounded('Who is the leading wicket-taker?', facts);
+  assert.match(answer.answer, /Axar Patel \(IND\)/);
 });
 
 test('computeInningsScorecard handles wides, noballs, byes, wickets properly', () => {
