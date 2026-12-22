@@ -1,6 +1,6 @@
 # Krikbuzz Live 🏏
 
-A real-time, mobile-first AI cricket match centre built with **Node.js + Express + `ws` + SQLite (`node:sqlite`)** and **React + Vite + Tailwind CSS PWA**.
+A real-time, mobile-first AI cricket match centre built with **Node.js + Express + `ws` + SQLite (`node:sqlite`)** and **React + Vite + Tailwind CSS PWA**
 
 ## Features Implemented
 
