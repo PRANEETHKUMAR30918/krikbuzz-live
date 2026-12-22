@@ -13,7 +13,7 @@ export function loadConfig(overrides = {}) {
     return 'grounded-local';
   })();
 
-  return {
+  const config = {
     port: Number(process.env.PORT || 4000),
     nodeEnv: process.env.NODE_ENV || 'development',
     dbPath: process.env.DB_PATH
@@ -48,4 +48,19 @@ export function loadConfig(overrides = {}) {
     llmTimeoutMs: Number(process.env.LLM_TIMEOUT_MS || 4500),
     ...overrides,
   };
+
+  if (config.nodeEnv === 'production') {
+    const missing = [];
+    if (!process.env.JWT_SECRET || config.jwtSecret.length < 32) missing.push('JWT_SECRET (at least 32 characters)');
+    if (!process.env.ADMIN_EMAIL) missing.push('ADMIN_EMAIL');
+    if (!process.env.ADMIN_PASSWORD || config.adminPassword.length < 12) missing.push('ADMIN_PASSWORD (at least 12 characters)');
+    if (!process.env.FAN_EMAIL) missing.push('FAN_EMAIL');
+    if (!process.env.FAN_PASSWORD || config.fanPassword.length < 12) missing.push('FAN_PASSWORD (at least 12 characters)');
+    if (!process.env.CORS_ORIGIN || config.corsOrigin === '*') missing.push('CORS_ORIGIN (explicit allowed origin list)');
+    if (missing.length) {
+      throw new Error(`Unsafe production configuration. Set: ${missing.join(', ')}`);
+    }
+  }
+
+  return config;
 }
