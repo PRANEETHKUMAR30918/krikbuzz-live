@@ -238,5 +238,8 @@ export function createWsHub({ server, db, pubsub }) {
     await new Promise((resolve) => wss.close(resolve));
   }
 
-  return { broadcast, getConnectedCount, close };
+  // The caller must await readiness before accepting traffic, especially when
+  // Redis subscription setup is asynchronous. Otherwise the first live events
+  // can be published before this instance has joined the channel.
+  return { broadcast, getConnectedCount, close, ready: unsubscribePromise };
 }
