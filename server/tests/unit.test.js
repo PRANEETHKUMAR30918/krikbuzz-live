@@ -119,9 +119,30 @@ test('AI commentary and Q&A stay strictly grounded and refuse out-of-scope quest
     totalSixes: 1,
     totalExtras: 0,
     totalDotBalls: 1,
-    innings1: { shortName: 'IND', team: 'India', runs: 14, wickets: 0, overs: '1.0', runRate: 14, fours: 2, sixes: 1, dotBalls: 1, extras: { total: 0, wides: 0, noballs: 0, byes: 0, legbyes: 0 }, batting: [], bowling: [], oversSummary: [], fallOfWickets: [] },
+    innings1: {
+      shortName: 'IND', team: 'India', runs: 14, wickets: 0, overs: '1.0', runRate: 14,
+      fours: 2, sixes: 1, dotBalls: 1,
+      extras: { total: 0, wides: 0, noballs: 0, byes: 0, legbyes: 0 },
+      batting: [
+        { name: 'Rohit Sharma', runs: 8, balls: 4, fours: 1, sixes: 0, strikeRate: 200, out: false, dismissal: 'not out' },
+        { name: 'Yashasvi Jaiswal', runs: 6, balls: 2, fours: 1, sixes: 0, strikeRate: 300, out: false, dismissal: 'not out' },
+      ],
+      bowling: [{ name: 'Pat Cummins', wickets: 0, runs: 7, overs: '1.0', economy: 7, dots: 1 }],
+      oversSummary: [], fallOfWickets: [],
+    },
     innings2: { shortName: 'AUS', team: 'Australia', runs: 0, wickets: 0, overs: '0.0', runRate: 0, fours: 0, sixes: 0, dotBalls: 0, extras: { total: 0, wides: 0, noballs: 0, byes: 0, legbyes: 0 }, batting: [], bowling: [], oversSummary: [], fallOfWickets: [] },
+    lastBall: { seq: 6, bowler: 'Pat Cummins', commentary: '1.0 DOT ball. Rohit Sharma defends.' },
   };
+
+  const playerContext = answerQuestionGrounded('Who are the current batters and who is bowling?', facts);
+  assert.match(playerContext.answer, /Rohit Sharma: 8 \(4\)/);
+  assert.match(playerContext.answer, /Yashasvi Jaiswal: 6 \(2\)/);
+  assert.match(playerContext.answer, /Pat Cummins/);
+  assert.equal(playerContext.refused, false);
+
+  const latestDelivery = answerQuestionGrounded('What happened on the most recent delivery?', facts);
+  assert.match(latestDelivery.answer, /DOT ball/);
+  assert.equal(latestDelivery.refused, false);
 
   const ans = answerQuestionGrounded('Who is the top scorer?', facts);
   assert.match(ans.answer, /Rohit Sharma/);
