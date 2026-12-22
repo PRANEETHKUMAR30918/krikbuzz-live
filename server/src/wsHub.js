@@ -131,18 +131,31 @@ export function createWsHub({ server, db, pubsub }) {
       const state = computeMatchState(match, cycleBalls);
 
       if (sinceSeq !== null) {
-        const missed = db.getBallsSince(matchId, sinceSeq);
-        for (const ball of missed) {
-          if (ball.seq <= client.lastSentSeq) continue;
-          client.lastSentSeq = ball.seq;
-          safeSend(
-            ws,
-            JSON.stringify({
-              type: 'ball',
-              ...ball,
-              replay: true,
-            })
-          );
+        // Replay in bounded pages. A single capped query can silently leave a
+        // gap for clients that were offline longer than the first page.
+        const replayPageSize = 500;
+        let cursor = sinceSeq;
+        while (true) {
+          const page = db.getBallsSince(matchId, cursor, replayPageSize);
+          if (page.length === 0) break;
+
+          for (const ball of page) {
+            if (ball.seq <= client.lastSentSeq) continue;
+            safeSend(
+              ws,
+              JSON.stringify({
+                type: 'ball',
+                ...ball,
+                replay: true,
+              })
+            );
+            client.lastSentSeq = ball.seq;
+            cursor = ball.seq;
+          }
+
+          // The store returns ascending sequence order. A short page means
+          // there was no more persisted history at the time of this query.
+          if (page.length < replayPageSize) break;
         }
       } else {
         client.lastSentSeq = match.lastSeq;
