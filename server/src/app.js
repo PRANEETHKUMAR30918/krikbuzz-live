@@ -381,7 +381,11 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
       return res.json({ match: hydrated });
     }
 
-    const count = Math.min(12, Math.max(1, Number(body.count || 1)));
+    const requestedCount = body.count === undefined ? 1 : Number(body.count);
+    if (!Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 12) {
+      return res.status(400).json({ error: 'count must be an integer between 1 and 12' });
+    }
+    const count = requestedCount;
     const results = [];
     for (let i = 0; i < count; i++) {
       const simRes = await simulator.bowlOneBall(match.id, {
