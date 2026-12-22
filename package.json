@@ -4,7 +4,7 @@
   "private": true,
   "description": "Krikbuzz Live: real-time AI cricket match centre",
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.9.0"
   },
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix client install",
