@@ -168,7 +168,9 @@ export function createWsHub({ server, db, pubsub }) {
         JSON.stringify({
           type: 'snapshot',
           match: { ...match, ...state },
-          lastSeq: match.lastSeq,
+          // Advertise only the sequence already delivered before buffered live events.
+          // Otherwise clients advance their cursor past buffered balls and discard them.
+          lastSeq: client.lastSentSeq,
           leaderboard: db.getLeaderboard(matchId),
           chatHistory: recentChat,
           inningsSummaries: db.getInningsSummaries(matchId, match.cycle),
