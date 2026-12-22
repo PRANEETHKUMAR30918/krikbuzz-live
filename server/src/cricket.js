@@ -401,15 +401,15 @@ export function buildMatchFacts(match, state, allCycleBalls) {
   const allBatters = [];
   const allBowlers = [];
 
-  for (const [innNum, sc, team] of [
-    [1, state.innings1, match.teamA],
-    [2, state.innings2, match.teamB],
+  for (const [innNum, sc, battingTeam, bowlingTeam] of [
+    [1, state.innings1, match.teamA, match.teamB],
+    [2, state.innings2, match.teamB, match.teamA],
   ]) {
     for (const b of sc.batting) {
-      allBatters.push({ ...b, innings: innNum, team: team.shortName });
+      allBatters.push({ ...b, innings: innNum, team: battingTeam.shortName });
     }
     for (const bw of sc.bowling) {
-      allBowlers.push({ ...bw, innings: innNum, team: team.shortName });
+      allBowlers.push({ ...bw, innings: innNum, team: bowlingTeam.shortName });
     }
   }
 
