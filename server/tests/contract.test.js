@@ -322,3 +322,21 @@ test('realtime: 50 concurrent WebSocket clients receive every ball within 1s + r
 
   console.log(`   [Perf] 50-client WS fan-out max latency: ${maxLatencyMs}ms`);
 });
+
+
+test('contract: simulator rejects invalid delivery batch sizes', async () => {
+  const adminLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { email: ctx.config.adminEmail, password: ctx.config.adminPassword },
+  });
+  const token = adminLogin.data.token;
+
+  for (const count of ['not-a-number', 0, -1, 13, 1.5]) {
+    const result = await req('/api/matches/demo/simulate', {
+      method: 'POST',
+      token,
+      body: { count },
+    });
+    assert.equal(result.status, 400, `count=${count} should be rejected`);
+  }
+});
