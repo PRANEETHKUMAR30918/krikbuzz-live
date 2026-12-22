@@ -84,7 +84,7 @@ Example:
 
 ```env
 GEMINI_API_KEY=replace-with-your-server-side-key
-GEMINI_MODEL=gemini-2.0-flash
+GEMINI_MODEL=gemini-3.8-flash
 ```
 
 Never put provider keys in React/Vite client environment variables or commit them to GitHub.
