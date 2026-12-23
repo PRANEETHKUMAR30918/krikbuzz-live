@@ -15,6 +15,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **M3 — WebSocket updates and replay:** `/ws?matchId=<id>&since=<seq>` sends snapshots, live events and ordered replay. The server registers a socket before replay and buffers live balls while historical deliveries are sent.
 - **M4 — Predictions:** fans choose `0-5`, `6-10` or `11+` for an innings/over before it starts. A database uniqueness constraint prevents duplicate predictions; exact, adjacent and missed buckets score 10, 3 and 0 points.
 - **M5 — Fan chat:** persisted per-match chat, deterministic abuse/spam checks, optional remote AI moderation, and a 5-message/10-second per-process rate limit.
+- **Authentication protection:** signup and login attempts are throttled per client IP (30 attempts per 15 minutes by default); this in-memory control is a single-process safeguard, not a distributed production rate limiter.
 - **M6 — Match AI:** delivery-fact commentary is available immediately; optional remote commentary can update asynchronously. Ask the Match uses stored match facts, deterministic scope checks and numeric-grounding validation with a local fallback.
 - **M7 — Product experience:** responsive React interface, loading/error states, accessible controls, offline cached scorecard data and mobile navigation.
 
@@ -74,7 +75,7 @@ These credentials are for local development only. Change them before any public 
 | Admin | `admin@krikbuzz.live` | `admin123` |
 | Fan | `fan@krikbuzz.live` | `fan123` |
 
-Copy `.env.example` to `.env` to override credentials and configure provider keys. In production, the server requires a strong `JWT_SECRET`, explicit admin and fan credentials, and a non-wildcard `CORS_ORIGIN`. Do not commit `.env` or API keys.
+Copy `.env.example` to `.env` to override credentials and configure provider keys. In production, the server validates the effective configuration: a unique 32+ character `JWT_SECRET`, valid admin/fan emails, distinct passwords of at least 12 characters, and exact non-wildcard HTTP(S) `CORS_ORIGIN` values. Do not commit `.env` or API keys.
 
 ## AI configuration
 
@@ -122,7 +123,7 @@ AI assistance was used for architecture review, code review, implementation sugg
 
 ## Verification log
 
-- Automated checks are defined in `.github/workflows/ci.yml`: server tests and frontend production build.
+- Automated checks are defined in `.github/workflows/ci.yml`: reproducible `npm ci` installs, separate unit and contract suites, and frontend production build.
 - Local test/build results are intentionally not claimed here until run against the current commit.
 - Deployment URL: not yet configured. Add the stable public URL here after deployment and smoke testing.
 
