@@ -33,6 +33,30 @@ function connectWs(query = '') {
   });
 }
 
+function rejectWs(query = '') {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${ctx.wsUrl}${query}`);
+    const timeout = setTimeout(() => {
+      ws.terminate();
+      reject(new Error('WebSocket upgrade was not rejected'));
+    }, 1500);
+    ws.on('unexpected-response', (_request, response) => {
+      clearTimeout(timeout);
+      response.resume();
+      resolve(response.statusCode);
+    });
+    ws.on('open', () => {
+      clearTimeout(timeout);
+      ws.close();
+      reject(new Error('WebSocket upgrade unexpectedly succeeded'));
+    });
+    ws.on('error', (error) => {
+      clearTimeout(timeout);
+      reject(error);
+    });
+  });
+}
+
 test.before(async () => {
   ctx = await startServer({
     port: 0,
@@ -395,4 +419,26 @@ test('contract: simulator rejects invalid delivery batch sizes', async () => {
     });
     assert.equal(result.status, 400, `action=${JSON.stringify(action)} should be rejected`);
   }
+});
+
+
+test('contract: WebSocket rejects malformed, duplicate, and future replay cursors', async () => {
+  const invalidQueries = [
+    '&since=',
+    '&since=abc',
+    '&since=-1',
+    '&since=1.5',
+    '&since=1e2',
+    '&since=9007199254740992',
+    '&since=1&since=2',
+    '&since=999999999999',
+  ];
+
+  for (const query of invalidQueries) {
+    assert.equal(await rejectWs(query), 400, `query ${query} should be rejected`);
+  }
+
+  const valid = await connectWs('&since=0');
+  assert.ok(valid.ws.readyState === WebSocket.OPEN);
+  valid.ws.close();
 });
