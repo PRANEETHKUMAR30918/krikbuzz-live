@@ -6,7 +6,11 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { computeMatchState } from './cricket.js';
 
 export function createWsHub({ server, db, pubsub }) {
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: 16 * 1024,
+    perMessageDeflate: false,
+  });
   // matchId -> Set<ClientState>
   const rooms = new Map();
 
@@ -53,6 +57,18 @@ export function createWsHub({ server, db, pubsub }) {
     }
   });
 
+  function rejectUpgrade(socket, status, message) {
+    const body = message;
+    const statusText = status === 404 ? 'Not Found' : 'Bad Request';
+    socket.end(
+      `HTTP/1.1 ${status} ${statusText}\\r\\n` +
+      'Connection: close\\r\\n' +
+      'Content-Type: text/plain; charset=utf-8\\r\\n' +
+      `Content-Length: ${Buffer.byteLength(body)}\\r\\n\\r\\n` +
+      body
+    );
+  }
+
   // Handle HTTP -> WS upgrade cleanly at /ws
   server.on('upgrade', (req, socket, head) => {
     try {
@@ -71,11 +87,24 @@ export function createWsHub({ server, db, pubsub }) {
         return;
       }
 
-      const sinceParam = url.searchParams.get('since');
-      const sinceSeq =
-        sinceParam !== null && sinceParam !== '' && Number.isFinite(Number(sinceParam))
-          ? Math.max(0, Math.floor(Number(sinceParam)))
-          : null;
+      const sinceValues = url.searchParams.getAll('since');
+      let sinceSeq = null;
+      if (sinceValues.length > 1) {
+        rejectUpgrade(socket, 400, 'since must appear at most once');
+        return;
+      }
+      if (sinceValues.length === 1) {
+        const raw = sinceValues[0];
+        if (
+          !/^(0|[1-9]\\d*)$/.test(raw) ||
+          !Number.isSafeInteger(Number(raw)) ||
+          Number(raw) > match.lastSeq
+        ) {
+          rejectUpgrade(socket, 400, 'since must be a non-negative safe integer not greater than the latest sequence');
+          return;
+        }
+        sinceSeq = Number(raw);
+      }
 
       wss.handleUpgrade(req, socket, head, (ws) => {
         wss.emit('connection', ws, req, { matchId, sinceSeq });
