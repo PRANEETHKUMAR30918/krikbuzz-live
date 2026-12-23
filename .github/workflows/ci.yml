@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, round2-hardening]
+    branches: [main]
   pull_request:
     branches: [main]
 
@@ -21,10 +21,12 @@ jobs:
         with:
           node-version: '22'
       - name: Install server dependencies
-        run: npm install --prefix server
+        run: npm ci --prefix server
       - name: Install client dependencies
-        run: npm install --prefix client
-      - name: Run server tests
-        run: npm test
+        run: npm ci --prefix client
+      - name: Run unit tests
+        run: npm run test:unit
+      - name: Run contract tests
+        run: npm run test:contract
       - name: Build frontend
         run: npm run build
