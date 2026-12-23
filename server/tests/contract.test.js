@@ -19,7 +19,7 @@ async function req(path, { method = 'GET', body, token } = {}) {
 
 function connectWs(query = '') {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${ctx.wsUrl}?matchId=demo${query}`);
+    const ws = new WebSocket(`${ctx.wsUrl}${query}`);
     const messages = [];
     ws.on('message', (raw) => {
       try {
@@ -35,7 +35,7 @@ function connectWs(query = '') {
 
 function rejectWs(query = '') {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${ctx.wsUrl}${query}`);
+    const ws = new WebSocket(`${ctx.wsUrl}?matchId=demo${query}`);
     const timeout = setTimeout(() => {
       ws.terminate();
       reject(new Error('WebSocket upgrade was not rejected'));
