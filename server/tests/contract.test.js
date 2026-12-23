@@ -386,4 +386,13 @@ test('contract: simulator rejects invalid delivery batch sizes', async () => {
     });
     assert.equal(result.status, 400, `count=${count} should be rejected`);
   }
+
+  for (const action of ['stop', 'BALL', null, ['pause']]) {
+    const result = await req('/api/matches/demo/simulate', {
+      method: 'POST',
+      token,
+      body: { action },
+    });
+    assert.equal(result.status, 400, `action=${JSON.stringify(action)} should be rejected`);
+  }
 });
