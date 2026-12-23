@@ -37,6 +37,41 @@ test('calcRunRate computes exact cricket run rate', () => {
 });
 
 
+test('paused match at the innings break correctly reports innings 2 as active', () => {
+  const match = {
+    id: 'innings-break',
+    title: 'IND vs AUS',
+    venue: 'Wankhede Stadium',
+    format: 'T1',
+    maxOvers: 1,
+    status: 'paused',
+    cycle: 1,
+    teamA: { name: 'India', shortName: 'IND' },
+    teamB: { name: 'Australia', shortName: 'AUS' },
+  };
+  const balls = Array.from({ length: 6 }, (_, index) => ({
+    seq: index + 1,
+    innings: 1,
+    over: 1,
+    ballInOver: index + 1,
+    isLegal: true,
+    extraType: null,
+    batterRuns: 0,
+    extras: 0,
+    totalRuns: 0,
+    isWicket: false,
+    batter: 'Rohit Sharma',
+    nonStriker: 'Virat Kohli',
+    bowler: 'Mitchell Starc',
+  }));
+
+  const state = computeMatchState(match, balls);
+  assert.equal(state.innings1.isComplete, true);
+  assert.equal(state.innings, 2);
+  assert.equal(state.battingTeam.shortName, 'AUS');
+  assert.equal(state.bowlingTeam.shortName, 'IND');
+});
+
 test('buildMatchFacts assigns bowling figures to the opposing team', () => {
   const match = {
     id: 'team-attribution',
