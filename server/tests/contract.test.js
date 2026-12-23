@@ -209,6 +209,16 @@ test('contract: fan chat rate limit (5 / 10s) and AI moderation (422)', async ()
   });
   const token = bob.data.token;
 
+  // Reject non-string payloads instead of coercing objects/arrays into chat text.
+  for (const text of [{ message: 'hello' }, ['hello'], 42]) {
+    const invalid = await req('/api/matches/demo/chat', {
+      method: 'POST',
+      token,
+      body: { text },
+    });
+    assert.equal(invalid.status, 400);
+  }
+
   // Abusive message -> HTTP 422
   const blocked = await req('/api/matches/demo/chat', {
     method: 'POST',
@@ -241,6 +251,15 @@ test('contract: GET /api/matches/:id/balls?since=<seq> and Ask the Match groundi
   const list = await req('/api/matches');
   assert.equal(list.status, 200);
   assert.ok(list.data.matches.some((m) => m.id === 'demo'));
+
+  // Ask Match accepts text only; objects, arrays, and numbers must not be coerced.
+  for (const question of [{ text: 'Who scored?' }, ['Who scored?'], 42]) {
+    const invalid = await req('/api/matches/demo/ask', {
+      method: 'POST',
+      body: { question },
+    });
+    assert.equal(invalid.status, 400);
+  }
 
   for (const cursor of ['abc', '-1', '1.5', '9007199254740992', '']) {
     const invalid = await req(`/api/matches/demo/balls?since=${encodeURIComponent(cursor)}`);
