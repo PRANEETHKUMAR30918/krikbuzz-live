@@ -242,6 +242,13 @@ test('contract: GET /api/matches/:id/balls?since=<seq> and Ask the Match groundi
   assert.equal(list.status, 200);
   assert.ok(list.data.matches.some((m) => m.id === 'demo'));
 
+  for (const cursor of ['abc', '-1', '1.5', '9007199254740992', '']) {
+    const invalid = await req(`/api/matches/demo/balls?since=${encodeURIComponent(cursor)}`);
+    assert.equal(invalid.status, 400, `since=${cursor} should be rejected`);
+  }
+  const duplicateCursor = await req('/api/matches/demo/balls?since=1&since=2');
+  assert.equal(duplicateCursor.status, 400);
+
   const ballsAfter5 = await req('/api/matches/demo/balls?since=5');
   assert.equal(ballsAfter5.status, 200);
   assert.ok(ballsAfter5.data.balls.length > 0);
