@@ -74,14 +74,22 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
   app.post('/api/auth/signup', (req, res) => {
     const { email, password, name } = req.body || {};
 
-    if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      return res.status(400).json({ error: 'Valid email is required' });
+    if (
+      typeof email !== 'string' ||
+      email.trim().length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ) {
+      return res.status(400).json({ error: 'A valid email (up to 254 characters) is required' });
     }
-    if (!password || typeof password !== 'string' || password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    if (typeof password !== 'string' || password.length < 6 || password.length > 128) {
+      return res.status(400).json({ error: 'Password must be between 6 and 128 characters' });
     }
-    if (!name || typeof name !== 'string' || name.trim().length < 2) {
-      return res.status(400).json({ error: 'Name must be at least 2 characters' });
+    if (
+      typeof name !== 'string' ||
+      name.trim().length < 2 ||
+      name.trim().length > 60
+    ) {
+      return res.status(400).json({ error: 'Name must be between 2 and 60 characters' });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -105,8 +113,14 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
 
   app.post('/api/auth/login', (req, res) => {
     const { email, password } = req.body || {};
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password are required' });
+    if (
+      typeof email !== 'string' ||
+      !email.trim() ||
+      typeof password !== 'string' ||
+      !password ||
+      password.length > 128
+    ) {
+      return res.status(400).json({ error: 'Valid email and password are required' });
     }
 
     const userRow = db.getUserByEmail(String(email).trim().toLowerCase());
