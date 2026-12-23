@@ -149,7 +149,10 @@ export default function App() {
     matchId: selectedMatchId,
     onSnapshot: (msg) => {
       if (msg.match) {
-        setMatch(msg.match);
+        setMatch({
+          ...msg.match,
+          nextPredictableOver: computeNextOverClient(msg.match, msg.match.maxOvers || 5),
+        });
         setInningsSummaries(msg.inningsSummaries || []);
         cacheOfflineData(`match_${selectedMatchId}`, msg.match);
         setIsOfflineCached(false);
@@ -224,7 +227,10 @@ export default function App() {
       setInningsSummaries([]);
       setMyPredictions([]);
       if (msg.match) {
-        setMatch(msg.match);
+        setMatch({
+          ...msg.match,
+          nextPredictableOver: computeNextOverClient(msg.match, msg.match.maxOvers || 5),
+        });
       }
     },
     onStatus: (status) => {
