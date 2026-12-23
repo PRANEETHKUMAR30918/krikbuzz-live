@@ -480,7 +480,7 @@ export default function App() {
                   onOpenAuth={() => setAuthModalOpen(true)}
                 />
               )}
-              {rightTab === 'ask' && <AskMatchPanel onAskMatch={handleAskMatch} />}
+              {rightTab === 'ask' && <AskMatchPanel key={selectedMatchId} onAskMatch={handleAskMatch} />}
             </aside>
           </div>
         )}
