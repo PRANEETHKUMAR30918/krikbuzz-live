@@ -357,7 +357,10 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
     const match = db.getMatch(req.params.id);
     if (!match) return res.status(404).json({ error: 'Match not found' });
 
-    const question = String(req.body?.question || '').trim();
+    if (typeof req.body?.question !== 'string') {
+      return res.status(400).json({ error: 'question must be a string' });
+    }
+    const question = req.body.question.trim();
     if (!question) {
       return res.status(400).json({ error: 'question is required' });
     }
