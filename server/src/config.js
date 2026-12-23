@@ -29,7 +29,6 @@ export function loadConfig(overrides = {}) {
     chatRateLimitWindowMs: Number(process.env.CHAT_RATE_LIMIT_WINDOW_MS || 10000),
     authRateLimitMax: Number(process.env.AUTH_RATE_LIMIT_MAX || 30),
     authRateLimitWindowMs: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS || 900000),
-    aiProvider,
     geminiApiKey: process.env.GEMINI_API_KEY || '',
     geminiModel: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
     groqApiKey: process.env.GROQ_API_KEY || '',
