@@ -384,7 +384,12 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
     if (!match) return res.status(404).json({ error: 'Match not found' });
 
     const body = req.body || {};
-    const action = body.action || 'ball';
+    const action = body.action === undefined ? 'ball' : body.action;
+    if (!['ball', 'pause', 'resume', 'new_cycle'].includes(action)) {
+      return res.status(400).json({
+        error: 'action must be one of "ball", "pause", "resume", or "new_cycle"',
+      });
+    }
 
     if (action === 'pause') {
       const updated = db.updateMatchStatus(match.id, 'paused');
