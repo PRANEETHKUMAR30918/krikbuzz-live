@@ -29,6 +29,22 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
     max: config.chatRateLimitMax,
     windowMs: config.chatRateLimitWindowMs,
   });
+  // A per-process safety limit for expensive signup/login operations.
+  const authLimiter = createSlidingWindowLimiter({
+    max: config.authRateLimitMax,
+    windowMs: config.authRateLimitWindowMs,
+  });
+
+  function enforceAuthRateLimit(req, res) {
+    const key = req.ip || req.socket.remoteAddress || 'unknown';
+    const rate = authLimiter.check(key);
+    if (rate.allowed) return null;
+    res.set('Retry-After', String(rate.retryAfterSec));
+    return res.status(429).json({
+      error: 'Too many authentication attempts. Please try again later.',
+      retryAfterSec: rate.retryAfterSec,
+    });
+  }
 
   const allowedOrigins =
     config.corsOrigin === '*'
@@ -92,6 +108,9 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
       return res.status(400).json({ error: 'Name must be between 2 and 60 characters' });
     }
 
+    const rateLimitResponse = enforceAuthRateLimit(req, res);
+    if (rateLimitResponse) return rateLimitResponse;
+
     const normalizedEmail = email.trim().toLowerCase();
     const existing = db.getUserByEmail(normalizedEmail);
     if (existing) {
@@ -123,7 +142,10 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
       return res.status(400).json({ error: 'Valid email and password are required' });
     }
 
-    const userRow = db.getUserByEmail(String(email).trim().toLowerCase());
+    const rateLimitResponse = enforceAuthRateLimit(req, res);
+    if (rateLimitResponse) return rateLimitResponse;
+
+    const userRow = db.getUserByEmail(email.trim().toLowerCase());
     if (!userRow || !verifyPassword(String(password), userRow.password_hash)) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
@@ -467,5 +489,5 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
     res.status(500).json({ error: 'Internal server error' });
   });
 
-  return { app, chatLimiter };
+  return { app, chatLimiter, authLimiter };
 }
