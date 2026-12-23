@@ -387,16 +387,17 @@ export default function App() {
                 {leftTab === 'feed' ? (
                   <BallFeed balls={balls} loading={loading} />
                 ) : (
-                  <ScorecardTab match={match} />
+                  <ScorecardTab key={selectedMatchId} match={match} />
                 )}
               </div>
 
               {/* Mobile active tab view */}
               <div className="lg:hidden">
                 {mobileTab === 'feed' && <BallFeed balls={balls} loading={loading} />}
-                {mobileTab === 'scorecard' && <ScorecardTab match={match} />}
+                {mobileTab === 'scorecard' && <ScorecardTab key={selectedMatchId} match={match} />}
                 {mobileTab === 'predict' && (
                   <PredictionsPanel
+                    key={selectedMatchId}
                     match={match}
                     user={user}
                     myPredictions={myPredictions}
@@ -407,6 +408,7 @@ export default function App() {
                 )}
                 {mobileTab === 'chat' && (
                   <ChatPanel
+                    key={selectedMatchId}
                     messages={chatMessages}
                     user={user}
                     onSendChat={handleSendChat}
@@ -470,6 +472,7 @@ export default function App() {
 
               {rightTab === 'predict' && (
                 <PredictionsPanel
+                  key={selectedMatchId}
                   match={match}
                   user={user}
                   myPredictions={myPredictions}
@@ -480,6 +483,7 @@ export default function App() {
               )}
               {rightTab === 'chat' && (
                 <ChatPanel
+                  key={selectedMatchId}
                   messages={chatMessages}
                   user={user}
                   onSendChat={handleSendChat}
