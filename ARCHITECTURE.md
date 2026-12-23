@@ -30,7 +30,7 @@ The browser uses the same-origin API and WebSocket endpoints in production. Vite
 - `server/src/auth.js`: scrypt password hashing, JWT signing/verification and role resolution.
 - `server/src/predictions.js`: prediction bucket validation, lock rules and settlement scoring.
 - `server/src/moderation.js`: deterministic chat filter plus optional remote AI moderation.
-- `server/src/ratelimit.js`: per-process sliding-window chat rate limiter.
+- `server/src/ratelimit.js`: per-process sliding-window rate limits for chat and authentication.
 
 ## Data model
 
@@ -59,7 +59,7 @@ The AI service receives match facts calculated from persisted ball data. Determi
 - Passwords are salted and hashed with Node.js scrypt; JWTs are verified against the current database user.
 - Production startup rejects missing/weak JWT and admin/fan credentials and wildcard CORS.
 - Use unique secrets and passwords in deployment. Never commit `.env` or real provider keys.
-- Current chat rate limiting is process-local. It is not a distributed limit across multiple server instances.
+- Chat and authentication rate limits are process-local. They are not distributed across multiple server instances; use a shared Redis-backed limiter before horizontal deployment.
 
 ## Deployment and scaling trade-offs
 
@@ -71,4 +71,4 @@ A robust multi-instance design should migrate persistence to PostgreSQL, use Red
 
 ## Verification
 
-Run the commands in the README. GitHub Actions runs server tests and a client production build on pushes to `main` and `round2-hardening`, and on pull requests to `main`. Performance claims should be made only from a recorded CI or deployment run, not inferred from test source code.
+Run the commands in the README. GitHub Actions runs server unit tests, server contract tests, and a client production build on pushes to `main` and on pull requests targeting `main`. Performance claims should be made only from a recorded CI or deployment run, not inferred from test source code.
