@@ -70,6 +70,12 @@ export default function App() {
     async function loadInitial() {
       setLoading(true);
       setError('');
+      setMatch(null);
+      setBalls([]);
+      setLeaderboard([]);
+      setMyPredictions([]);
+      setChatMessages([]);
+      setInningsSummaries([]);
       try {
         const [{ matches: list }, { match: detail }, { balls: allBalls }, { leaderboard: lb }, { messages: chat }] =
           await Promise.all([
@@ -143,7 +149,7 @@ export default function App() {
     matchId: selectedMatchId,
     onSnapshot: (msg) => {
       if (msg.match) {
-        setMatch((prev) => ({ ...prev, ...msg.match }));
+        setMatch(msg.match);
         setInningsSummaries(msg.inningsSummaries || []);
         cacheOfflineData(`match_${selectedMatchId}`, msg.match);
         setIsOfflineCached(false);
@@ -151,9 +157,7 @@ export default function App() {
       if (Array.isArray(msg.leaderboard)) {
         setLeaderboard(msg.leaderboard);
       }
-      if (Array.isArray(msg.chatHistory) && msg.chatHistory.length > 0) {
-        setChatMessages(msg.chatHistory);
-      }
+      setChatMessages(Array.isArray(msg.chatHistory) ? msg.chatHistory : []);
     },
     onBall: (msg) => {
       setFlashKey((k) => k + 1);
@@ -403,7 +407,7 @@ export default function App() {
                     onOpenAuth={() => setAuthModalOpen(true)}
                   />
                 )}
-                {mobileTab === 'ask' && <AskMatchPanel onAskMatch={handleAskMatch} />}
+                {mobileTab === 'ask' && <AskMatchPanel key={selectedMatchId} onAskMatch={handleAskMatch} />}
               </div>
             </div>
 
