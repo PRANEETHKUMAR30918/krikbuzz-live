@@ -442,3 +442,23 @@ test('contract: WebSocket rejects malformed, duplicate, and future replay cursor
   assert.ok(valid.ws.readyState === WebSocket.OPEN);
   valid.ws.close();
 });
+
+
+test('contract: authentication endpoints enforce an IP-based retry window', async () => {
+  let limited = null;
+  for (let attempt = 0; attempt < ctx.config.authRateLimitMax + 3; attempt++) {
+    const result = await req('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'missing-account@example.com', password: 'wrong-password' },
+    });
+    if (result.status === 429) {
+      limited = result;
+      break;
+    }
+    assert.equal(result.status, 401);
+  }
+
+  assert.ok(limited, 'repeated login attempts should eventually be rate limited');
+  assert.ok(Number(limited.headers.get('retry-after')) > 0);
+  assert.ok(limited.data.retryAfterSec > 0);
+});
