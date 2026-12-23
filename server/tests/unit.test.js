@@ -13,6 +13,7 @@ import {
   isOverLocked,
 } from '../src/predictions.js';
 import { ruleBasedModerate } from '../src/moderation.js';
+import { loadConfig } from '../src/config.js';
 import {
   generateRuleCommentary,
   answerQuestionGrounded,
@@ -277,4 +278,40 @@ test('AI commentary and Q&A stay strictly grounded and refuse out-of-scope quest
   // Numeric hallucination guardrail
   assert.equal(verifyNumericGrounding('Rohit scored 14 runs off 6 balls.', facts).grounded, true);
   assert.equal(verifyNumericGrounding('Rohit scored 89 runs at 152 kmph.', facts).grounded, false);
+});
+
+
+test('production configuration validates effective values, not only process environment', () => {
+  const safeProduction = {
+    nodeEnv: 'production',
+    jwtSecret: 'production-secret-that-is-long-and-unique-123456',
+    adminEmail: 'admin@example.com',
+    adminPassword: 'unique-admin-password-123',
+    fanEmail: 'fan@example.com',
+    fanPassword: 'unique-fan-password-456',
+    corsOrigin: 'https://app.example.com',
+  };
+
+  assert.doesNotThrow(() => loadConfig(safeProduction));
+  assert.throws(
+    () => loadConfig({ ...safeProduction, jwtSecret: 'short' }),
+    /Unsafe production configuration/
+  );
+  assert.throws(
+    () => loadConfig({ ...safeProduction, corsOrigin: '*' }),
+    /Unsafe production configuration/
+  );
+  assert.throws(
+    () => loadConfig({ ...safeProduction, adminPassword: safeProduction.fanPassword }),
+    /Unsafe production configuration/
+  );
+  assert.throws(
+    () => loadConfig({ ...safeProduction, adminEmail: 'not-an-email' }),
+    /Unsafe production configuration/
+  );
+});
+
+test('configuration derives AI provider from final override values', () => {
+  assert.equal(loadConfig({ geminiApiKey: 'test-key' }).aiProvider, 'gemini');
+  assert.equal(loadConfig({ geminiApiKey: '', groqApiKey: 'test-key' }).aiProvider, 'groq');
 });
