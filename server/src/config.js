@@ -5,14 +5,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '../..');
 
 export function loadConfig(overrides = {}) {
-  const aiProvider = (() => {
-    if (process.env.GEMINI_API_KEY) return 'gemini';
-    if (process.env.GROQ_API_KEY) return 'groq';
-    if (process.env.OPENROUTER_API_KEY) return 'openrouter';
-    if (process.env.OPENAI_API_KEY) return 'openai';
-    return 'grounded-local';
-  })();
-
   const config = {
     port: Number(process.env.PORT || 4000),
     nodeEnv: process.env.NODE_ENV || 'development',
@@ -35,6 +27,8 @@ export function loadConfig(overrides = {}) {
     corsOrigin: process.env.CORS_ORIGIN || '*',
     chatRateLimitMax: Number(process.env.CHAT_RATE_LIMIT_MAX || 5),
     chatRateLimitWindowMs: Number(process.env.CHAT_RATE_LIMIT_WINDOW_MS || 10000),
+    authRateLimitMax: Number(process.env.AUTH_RATE_LIMIT_MAX || 30),
+    authRateLimitWindowMs: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS || 900000),
     aiProvider,
     geminiApiKey: process.env.GEMINI_API_KEY || '',
     geminiModel: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
@@ -49,14 +43,72 @@ export function loadConfig(overrides = {}) {
     ...overrides,
   };
 
+  // Derive the provider from the final effective configuration, including overrides.
+  config.aiProvider = overrides.aiProvider || (
+    config.geminiApiKey ? 'gemini' :
+    config.groqApiKey ? 'groq' :
+    config.openrouterApiKey ? 'openrouter' :
+    config.openaiApiKey ? 'openai' :
+    'grounded-local'
+  );
+
+  if (!Number.isInteger(config.port) || config.port < 0 || config.port > 65535) {
+    throw new Error('PORT must be an integer between 0 and 65535');
+  }
+  if (!Number.isInteger(config.demoOvers) || config.demoOvers < 1 || config.demoOvers > 50) {
+    throw new Error('DEMO_OVERS must be an integer between 1 and 50');
+  }
+  if (!Number.isFinite(config.simulatorIntervalMs) || config.simulatorIntervalMs < 500) {
+    throw new Error('SIMULATOR_INTERVAL_MS must be at least 500');
+  }
+  for (const [name, value] of [
+    ['CHAT_RATE_LIMIT_MAX', config.chatRateLimitMax],
+    ['CHAT_RATE_LIMIT_WINDOW_MS', config.chatRateLimitWindowMs],
+    ['AUTH_RATE_LIMIT_MAX', config.authRateLimitMax],
+    ['AUTH_RATE_LIMIT_WINDOW_MS', config.authRateLimitWindowMs],
+    ['LLM_TIMEOUT_MS', config.llmTimeoutMs],
+  ]) {
+    if (!Number.isSafeInteger(value) || value < 1) {
+      throw new Error(`${name} must be a positive safe integer`);
+    }
+  }
+
   if (config.nodeEnv === 'production') {
     const missing = [];
-    if (!process.env.JWT_SECRET || config.jwtSecret.length < 32) missing.push('JWT_SECRET (at least 32 characters)');
-    if (!process.env.ADMIN_EMAIL) missing.push('ADMIN_EMAIL');
-    if (!process.env.ADMIN_PASSWORD || config.adminPassword.length < 12) missing.push('ADMIN_PASSWORD (at least 12 characters)');
-    if (!process.env.FAN_EMAIL) missing.push('FAN_EMAIL');
-    if (!process.env.FAN_PASSWORD || config.fanPassword.length < 12) missing.push('FAN_PASSWORD (at least 12 characters)');
-    if (!process.env.CORS_ORIGIN || config.corsOrigin === '*') missing.push('CORS_ORIGIN (explicit allowed origin list)');
+    const validEmail = (value) =>
+      typeof value === 'string' &&
+      value.length <= 254 &&
+      /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+    const validOrigins = typeof config.corsOrigin === 'string'
+      ? config.corsOrigin.split(',').map((origin) => origin.trim()).filter(Boolean)
+      : [];
+    const originsAreValid = validOrigins.length > 0 && validOrigins.every((origin) => {
+      if (origin === '*') return false;
+      try {
+        const parsed = new URL(origin);
+        return ['http:', 'https:'].includes(parsed.protocol) && parsed.origin === origin;
+      } catch {
+        return false;
+      }
+    });
+
+    if (typeof config.jwtSecret !== 'string' || config.jwtSecret.length < 32 ||
+        config.jwtSecret === 'local-development-secret-change-before-deployment-please' ||
+        config.jwtSecret === 'krikbuzz-dev-secret-change-in-production') {
+      missing.push('JWT_SECRET (unique secret of at least 32 characters)');
+    }
+    if (!validEmail(config.adminEmail)) missing.push('ADMIN_EMAIL (valid email)');
+    if (typeof config.adminPassword !== 'string' || config.adminPassword.length < 12) {
+      missing.push('ADMIN_PASSWORD (at least 12 characters)');
+    }
+    if (!validEmail(config.fanEmail)) missing.push('FAN_EMAIL (valid email)');
+    if (typeof config.fanPassword !== 'string' || config.fanPassword.length < 12) {
+      missing.push('FAN_PASSWORD (at least 12 characters)');
+    }
+    if (config.adminPassword === config.fanPassword) {
+      missing.push('distinct ADMIN_PASSWORD and FAN_PASSWORD values');
+    }
+    if (!originsAreValid) missing.push('CORS_ORIGIN (comma-separated exact HTTP(S) origins; no wildcard)');
     if (missing.length) {
       throw new Error(`Unsafe production configuration. Set: ${missing.join(', ')}`);
     }
