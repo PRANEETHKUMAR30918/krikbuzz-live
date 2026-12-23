@@ -156,10 +156,19 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
     if (!match) return res.status(404).json({ error: 'Match not found' });
 
     const sinceRaw = req.query.since;
-    const since =
-      sinceRaw !== undefined && sinceRaw !== '' && Number.isFinite(Number(sinceRaw))
-        ? Math.max(0, Math.floor(Number(sinceRaw)))
-        : 0;
+    let since = 0;
+    if (sinceRaw !== undefined) {
+      if (
+        typeof sinceRaw !== 'string' ||
+        !/^(0|[1-9]\d*)$/.test(sinceRaw) ||
+        !Number.isSafeInteger(Number(sinceRaw))
+      ) {
+        return res.status(400).json({
+          error: 'since must be a non-negative safe integer sequence number',
+        });
+      }
+      since = Number(sinceRaw);
+    }
 
     const balls = db.getBallsSince(match.id, since);
     return res.json({
