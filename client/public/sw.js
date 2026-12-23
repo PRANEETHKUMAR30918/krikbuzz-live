@@ -31,8 +31,8 @@ self.addEventListener('fetch', (event) => {
   // user-specific match APIs such as /chat or /predictions/me.
   const isPublicMatchRead =
     url.pathname === '/api/matches' ||
-    /^\\/api\\/matches\\/[^/]+$/.test(url.pathname) ||
-    /^\\/api\\/matches\\/[^/]+\\/balls$/.test(url.pathname);
+    /^\/api\/matches\/[^/]+$/.test(url.pathname) ||
+    /^\/api\/matches\/[^/]+\/balls$/.test(url.pathname);
 
   if (isPublicMatchRead) {
     event.respondWith(
