@@ -358,14 +358,9 @@ export function computeMatchState(match, cycleBalls) {
   const target = inn1.isComplete || inn2Balls.length > 0 ? inn1.runs + 1 : null;
   const inn2 = computeInningsScorecard(inn2Balls, match.maxOvers, target);
 
-  const activeInnings =
-    match.status === 'live'
-      ? inn2Balls.length > 0 || inn1.isComplete
-        ? 2
-        : 1
-      : inn2Balls.length > 0
-        ? 2
-        : 1;
+  // Once innings 1 is complete, innings 2 is the active innings even
+  // while the match is paused between innings and before its first delivery.
+  const activeInnings = inn2Balls.length > 0 || inn1.isComplete ? 2 : 1;
 
   const activeScorecard = activeInnings === 2 ? inn2 : inn1;
   const battingTeam = activeInnings === 1 ? match.teamA : match.teamB;
@@ -401,15 +396,15 @@ export function buildMatchFacts(match, state, allCycleBalls) {
   const allBatters = [];
   const allBowlers = [];
 
-  for (const [innNum, sc, team] of [
-    [1, state.innings1, match.teamA],
-    [2, state.innings2, match.teamB],
+  for (const [innNum, sc, battingTeam, bowlingTeam] of [
+    [1, state.innings1, match.teamA, match.teamB],
+    [2, state.innings2, match.teamB, match.teamA],
   ]) {
     for (const b of sc.batting) {
-      allBatters.push({ ...b, innings: innNum, team: team.shortName });
+      allBatters.push({ ...b, innings: innNum, team: battingTeam.shortName });
     }
     for (const bw of sc.bowling) {
-      allBowlers.push({ ...bw, innings: innNum, team: team.shortName });
+      allBowlers.push({ ...bw, innings: innNum, team: bowlingTeam.shortName });
     }
   }
 

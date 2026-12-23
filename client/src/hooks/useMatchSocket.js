@@ -65,12 +65,18 @@ export function useMatchSocket({
       };
 
       socket.onmessage = (event) => {
+        // Ignore frames from a socket belonging to a previously selected match.
+        if (closedByUser || ws !== socket) return;
+
         let msg;
         try {
           msg = JSON.parse(event.data);
         } catch {
           return;
         }
+
+        const eventMatchId = msg.matchId || msg.match?.id;
+        if (eventMatchId && eventMatchId !== matchId) return;
 
         if (msg.type === 'ball') {
           const seq = Number(msg.seq);

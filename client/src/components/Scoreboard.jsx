@@ -57,7 +57,7 @@ export function Scoreboard({ match, flashKey, isOfflineCached }) {
               Cached Offline
             </span>
           )}
-          <span className="text-slate-500">Match #{match.cycle || 1}</span>
+          <span className="text-slate-500">Cycle #{match.cycle || 1}</span>
           <span className="text-slate-500">Seq #{match.lastSeq || 0}</span>
         </div>
       </div>

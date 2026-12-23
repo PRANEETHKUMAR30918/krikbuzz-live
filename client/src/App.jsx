@@ -70,6 +70,12 @@ export default function App() {
     async function loadInitial() {
       setLoading(true);
       setError('');
+      setMatch(null);
+      setBalls([]);
+      setLeaderboard([]);
+      setMyPredictions([]);
+      setChatMessages([]);
+      setInningsSummaries([]);
       try {
         const [{ matches: list }, { match: detail }, { balls: allBalls }, { leaderboard: lb }, { messages: chat }] =
           await Promise.all([
@@ -143,7 +149,10 @@ export default function App() {
     matchId: selectedMatchId,
     onSnapshot: (msg) => {
       if (msg.match) {
-        setMatch((prev) => ({ ...prev, ...msg.match }));
+        setMatch({
+          ...msg.match,
+          nextPredictableOver: computeNextOverClient(msg.match, msg.match.maxOvers || 5),
+        });
         setInningsSummaries(msg.inningsSummaries || []);
         cacheOfflineData(`match_${selectedMatchId}`, msg.match);
         setIsOfflineCached(false);
@@ -151,9 +160,7 @@ export default function App() {
       if (Array.isArray(msg.leaderboard)) {
         setLeaderboard(msg.leaderboard);
       }
-      if (Array.isArray(msg.chatHistory) && msg.chatHistory.length > 0) {
-        setChatMessages(msg.chatHistory);
-      }
+      setChatMessages(Array.isArray(msg.chatHistory) ? msg.chatHistory : []);
     },
     onBall: (msg) => {
       setFlashKey((k) => k + 1);
@@ -220,7 +227,10 @@ export default function App() {
       setInningsSummaries([]);
       setMyPredictions([]);
       if (msg.match) {
-        setMatch(msg.match);
+        setMatch({
+          ...msg.match,
+          nextPredictableOver: computeNextOverClient(msg.match, msg.match.maxOvers || 5),
+        });
       }
     },
     onStatus: (status) => {
@@ -377,16 +387,17 @@ export default function App() {
                 {leftTab === 'feed' ? (
                   <BallFeed balls={balls} loading={loading} />
                 ) : (
-                  <ScorecardTab match={match} />
+                  <ScorecardTab key={selectedMatchId} match={match} />
                 )}
               </div>
 
               {/* Mobile active tab view */}
               <div className="lg:hidden">
                 {mobileTab === 'feed' && <BallFeed balls={balls} loading={loading} />}
-                {mobileTab === 'scorecard' && <ScorecardTab match={match} />}
+                {mobileTab === 'scorecard' && <ScorecardTab key={selectedMatchId} match={match} />}
                 {mobileTab === 'predict' && (
                   <PredictionsPanel
+                    key={selectedMatchId}
                     match={match}
                     user={user}
                     myPredictions={myPredictions}
@@ -397,13 +408,14 @@ export default function App() {
                 )}
                 {mobileTab === 'chat' && (
                   <ChatPanel
+                    key={selectedMatchId}
                     messages={chatMessages}
                     user={user}
                     onSendChat={handleSendChat}
                     onOpenAuth={() => setAuthModalOpen(true)}
                   />
                 )}
-                {mobileTab === 'ask' && <AskMatchPanel onAskMatch={handleAskMatch} />}
+                {mobileTab === 'ask' && <AskMatchPanel key={selectedMatchId} onAskMatch={handleAskMatch} />}
               </div>
             </div>
 
@@ -460,6 +472,7 @@ export default function App() {
 
               {rightTab === 'predict' && (
                 <PredictionsPanel
+                  key={selectedMatchId}
                   match={match}
                   user={user}
                   myPredictions={myPredictions}
@@ -470,13 +483,14 @@ export default function App() {
               )}
               {rightTab === 'chat' && (
                 <ChatPanel
+                  key={selectedMatchId}
                   messages={chatMessages}
                   user={user}
                   onSendChat={handleSendChat}
                   onOpenAuth={() => setAuthModalOpen(true)}
                 />
               )}
-              {rightTab === 'ask' && <AskMatchPanel onAskMatch={handleAskMatch} />}
+              {rightTab === 'ask' && <AskMatchPanel key={selectedMatchId} onAskMatch={handleAskMatch} />}
             </aside>
           </div>
         )}

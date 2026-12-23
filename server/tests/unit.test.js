@@ -4,6 +4,8 @@ import {
   formatOvers,
   calcRunRate,
   computeInningsScorecard,
+  computeMatchState,
+  buildMatchFacts,
 } from '../src/cricket.js';
 import {
   bucketForRuns,
@@ -15,6 +17,7 @@ import {
   generateRuleCommentary,
   answerQuestionGrounded,
   verifyNumericGrounding,
+  createAIService,
 } from '../src/ai.js';
 
 test('formatOvers counts legal balls only', () => {
@@ -31,6 +34,77 @@ test('calcRunRate computes exact cricket run rate', () => {
   assert.equal(calcRunRate(12, 6), 12);
   assert.equal(calcRunRate(9, 6), 9);
   assert.equal(calcRunRate(10, 4), 15);
+});
+
+
+test('paused match at the innings break correctly reports innings 2 as active', () => {
+  const match = {
+    id: 'innings-break',
+    title: 'IND vs AUS',
+    venue: 'Wankhede Stadium',
+    format: 'T1',
+    maxOvers: 1,
+    status: 'paused',
+    cycle: 1,
+    teamA: { name: 'India', shortName: 'IND' },
+    teamB: { name: 'Australia', shortName: 'AUS' },
+  };
+  const balls = Array.from({ length: 6 }, (_, index) => ({
+    seq: index + 1,
+    innings: 1,
+    over: 1,
+    ballInOver: index + 1,
+    isLegal: true,
+    extraType: null,
+    batterRuns: 0,
+    extras: 0,
+    totalRuns: 0,
+    isWicket: false,
+    batter: 'Rohit Sharma',
+    nonStriker: 'Virat Kohli',
+    bowler: 'Mitchell Starc',
+  }));
+
+  const state = computeMatchState(match, balls);
+  assert.equal(state.innings1.isComplete, true);
+  assert.equal(state.innings, 2);
+  assert.equal(state.battingTeam.shortName, 'AUS');
+  assert.equal(state.bowlingTeam.shortName, 'IND');
+});
+
+test('buildMatchFacts assigns bowling figures to the opposing team', () => {
+  const match = {
+    id: 'team-attribution',
+    title: 'IND vs AUS',
+    venue: 'Wankhede Stadium',
+    format: 'T5',
+    maxOvers: 5,
+    status: 'live',
+    cycle: 1,
+    teamA: { name: 'India', shortName: 'IND' },
+    teamB: { name: 'Australia', shortName: 'AUS' },
+  };
+  const balls = [
+    {
+      seq: 1, innings: 1, over: 1, ballInOver: 1, isLegal: true,
+      extraType: null, batterRuns: 0, extras: 0, totalRuns: 0,
+      isWicket: false, batter: 'Rohit Sharma', nonStriker: 'Virat Kohli',
+      bowler: 'Mitchell Starc',
+    },
+    {
+      seq: 2, innings: 2, over: 1, ballInOver: 1, isLegal: true,
+      extraType: null, batterRuns: 0, extras: 0, totalRuns: 0,
+      isWicket: true, wicketType: 'bowled', dismissedBatter: 'Travis Head',
+      batter: 'Travis Head', nonStriker: 'Steve Smith', bowler: 'Axar Patel',
+    },
+  ];
+  const state = computeMatchState(match, balls);
+  const facts = buildMatchFacts(match, state, balls);
+
+  assert.equal(facts.topWicketTaker.name, 'Axar Patel');
+  assert.equal(facts.topWicketTaker.team, 'IND');
+  const answer = answerQuestionGrounded('Who is the leading wicket-taker?', facts);
+  assert.match(answer.answer, /Axar Patel \(IND\)/);
 });
 
 test('computeInningsScorecard handles wides, noballs, byes, wickets properly', () => {
@@ -98,6 +172,47 @@ test('moderation blocks abuse & obfuscated profanity while allowing friendly ban
   assert.equal(ruleBasedModerate('kys loser').allowed, false);
 });
 
+
+test('remote AI cannot override deterministic wicket-taker facts', async () => {
+  const originalFetch = globalThis.fetch;
+  let remoteCalls = 0;
+  globalThis.fetch = async () => {
+    remoteCalls += 1;
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'Axar Patel (AUS) is the leading wicket-taker with 1 wicket for 6 runs.' }] } }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  try {
+    const service = createAIService({
+      aiProvider: 'gemini',
+      geminiApiKey: 'test-key',
+      geminiModel: 'test-model',
+      llmTimeoutMs: 1000,
+    });
+    const facts = {
+      title: 'India vs Australia · Live T5',
+      activeInnings: 2,
+      totalBallsRecorded: 30,
+      topWicketTaker: { name: 'Mitchell Starc', team: 'AUS', wickets: 0, runs: 6, overs: '1.0', economy: 6 },
+      innings1: {
+        shortName: 'IND', batting: [], bowling: [],
+      },
+      innings2: {
+        shortName: 'AUS', batting: [], bowling: [],
+      },
+    };
+
+    const answer = await service.askMatch('Who is the leading wicket-taker?', facts);
+    assert.match(answer.answer, /No bowler has taken a wicket yet/);
+    assert.doesNotMatch(answer.answer, /Axar Patel/);
+    assert.equal(answer.provider, 'grounded-local');
+    assert.equal(remoteCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('AI commentary and Q&A stay strictly grounded and refuse out-of-scope questions', () => {
   const comm = generateRuleCommentary(
     { over: 1, ballInOver: 2, batter: 'Virat Kohli', bowler: 'Pat Cummins', batterRuns: 6, extras: 0, totalRuns: 6, extraType: null, isWicket: false },
@@ -139,6 +254,10 @@ test('AI commentary and Q&A stay strictly grounded and refuse out-of-scope quest
   assert.match(playerContext.answer, /Yashasvi Jaiswal: 6 \(2\)/);
   assert.match(playerContext.answer, /Pat Cummins/);
   assert.equal(playerContext.refused, false);
+
+  const bowlerContext = answerQuestionGrounded('Pat Cummins bowling figures', facts);
+  assert.match(bowlerContext.answer, /Pat Cummins bowling \(AUS\)/);
+  assert.equal(bowlerContext.refused, false);
 
   const latestDelivery = answerQuestionGrounded('What happened on the most recent delivery?', facts);
   assert.match(latestDelivery.answer, /DOT ball/);

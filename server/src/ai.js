@@ -149,8 +149,9 @@ export function answerQuestionGrounded(question, facts) {
     ...facts.innings2.batting.map((b) => ({ ...b, innings: 2, team: facts.innings2.shortName })),
   ];
   const allBowlers = [
-    ...facts.innings1.bowling.map((b) => ({ ...b, innings: 1, team: facts.innings1.shortName })),
-    ...facts.innings2.bowling.map((b) => ({ ...b, innings: 2, team: facts.innings2.shortName })),
+    // Bowlers in an innings belong to the opposing (fielding) team.
+    ...facts.innings1.bowling.map((b) => ({ ...b, innings: 1, team: facts.innings2.shortName })),
+    ...facts.innings2.bowling.map((b) => ({ ...b, innings: 2, team: facts.innings1.shortName })),
   ];
 
   // Specific over question (e.g., "over 2", "2nd over", "what happened in over 1")
@@ -551,11 +552,14 @@ export function createAIService(config) {
   async function askMatch(question, facts) {
     const local = answerQuestionGrounded(question, facts);
 
-    // If explicitly out-of-scope, always refuse deterministically.
-    if (!hasRemoteLLM || local.refused) {
+    // Known question types are answered from deterministic match facts.
+    // A remote model must never overwrite a verified scorecard-derived answer:
+    // numeric presence somewhere in MATCH_FACTS is not proof that a number
+    // belongs to the player/statistic the model associates it with.
+    if (!hasRemoteLLM || !local.refused) {
       return {
         ...local,
-        provider: hasRemoteLLM && !local.refused ? config.aiProvider : 'grounded-local',
+        provider: 'grounded-local',
       };
     }
 
