@@ -56,6 +56,27 @@ test('contract: GET /api/health returns { status: "ok" }', async () => {
   assert.equal(data.status, 'ok');
 });
 
+test('contract: auth rejects oversized or malformed signup and login input', async () => {
+  const cases = [
+    { email: 'not-an-email', password: 'password123', name: 'Valid Name' },
+    { email: 'a'.repeat(250) + '@test.com', password: 'password123', name: 'Valid Name' },
+    { email: 'valid@test.com', password: 'x'.repeat(129), name: 'Valid Name' },
+    { email: 'valid@test.com', password: 'password123', name: 'x' },
+    { email: 'valid@test.com', password: 'password123', name: 'n'.repeat(61) },
+  ];
+
+  for (const body of cases) {
+    const result = await req('/api/auth/signup', { method: 'POST', body });
+    assert.equal(result.status, 400);
+  }
+
+  const malformedLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'valid@test.com', password: 'x'.repeat(129) },
+  });
+  assert.equal(malformedLogin.status, 400);
+});
+
 test('contract: auth signup/login, role enforcement (fan cannot escalate or simulate)', async () => {
   // Attempt to pass role: "admin" during public signup — must STILL be "fan"
   const signup = await req('/api/auth/signup', {
