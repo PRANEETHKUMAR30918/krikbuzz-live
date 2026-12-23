@@ -78,7 +78,7 @@ export function loadConfig(overrides = {}) {
     const validEmail = (value) =>
       typeof value === 'string' &&
       value.length <= 254 &&
-      /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
     const validOrigins = typeof config.corsOrigin === 'string'
       ? config.corsOrigin.split(',').map((origin) => origin.trim()).filter(Boolean)
       : [];
