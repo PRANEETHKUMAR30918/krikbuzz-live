@@ -298,7 +298,10 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
     const match = db.getMatch(req.params.id);
     if (!match) return res.status(404).json({ error: 'Match not found' });
 
-    const text = String(req.body?.text || '').trim();
+    if (typeof req.body?.text !== 'string') {
+      return res.status(400).json({ error: 'Chat message text must be a string' });
+    }
+    const text = req.body.text.trim();
     if (!text) {
       return res.status(400).json({ error: 'Chat message text is required' });
     }
