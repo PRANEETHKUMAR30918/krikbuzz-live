@@ -61,10 +61,10 @@ export function createWsHub({ server, db, pubsub }) {
     const body = message;
     const statusText = status === 404 ? 'Not Found' : 'Bad Request';
     socket.end(
-      `HTTP/1.1 ${status} ${statusText}\\r\\n` +
-      'Connection: close\\r\\n' +
-      'Content-Type: text/plain; charset=utf-8\\r\\n' +
-      `Content-Length: ${Buffer.byteLength(body)}\\r\\n\\r\\n` +
+      `HTTP/1.1 ${status} ${statusText}\r\n` +
+      'Connection: close\r\n' +
+      'Content-Type: text/plain; charset=utf-8\r\n' +
+      `Content-Length: ${Buffer.byteLength(body)}\r\n\r\n` +
       body
     );
   }
@@ -96,7 +96,7 @@ export function createWsHub({ server, db, pubsub }) {
       if (sinceValues.length === 1) {
         const raw = sinceValues[0];
         if (
-          !/^(0|[1-9]\\d*)$/.test(raw) ||
+          !/^(0|[1-9]\d*)$/.test(raw) ||
           !Number.isSafeInteger(Number(raw)) ||
           Number(raw) > match.lastSeq
         ) {
