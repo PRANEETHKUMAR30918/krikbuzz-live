@@ -255,6 +255,10 @@ test('AI commentary and Q&A stay strictly grounded and refuse out-of-scope quest
   assert.match(playerContext.answer, /Pat Cummins/);
   assert.equal(playerContext.refused, false);
 
+  const bowlerContext = answerQuestionGrounded('Pat Cummins bowling figures', facts);
+  assert.match(bowlerContext.answer, /Pat Cummins bowling \(AUS\)/);
+  assert.equal(bowlerContext.refused, false);
+
   const latestDelivery = answerQuestionGrounded('What happened on the most recent delivery?', facts);
   assert.match(latestDelivery.answer, /DOT ball/);
   assert.equal(latestDelivery.refused, false);
