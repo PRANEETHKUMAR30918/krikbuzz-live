@@ -80,8 +80,13 @@ export const api = {
   me: () => request('/api/auth/me'),
   listMatches: () => request('/api/matches'),
   getMatch: (id) => request(`/api/matches/${encodeURIComponent(id)}`),
-  getBallsSince: (id, since = 0) =>
-    request(`/api/matches/${encodeURIComponent(id)}/balls?since=${since}`),
+  getBallsSince: (id, since = 0) => {
+    if (!Number.isSafeInteger(since) || since < 0) {
+      throw new RangeError('since must be a non-negative safe integer');
+    }
+    const query = new URLSearchParams({ since: String(since) });
+    return request(`/api/matches/${encodeURIComponent(id)}/balls?${query.toString()}`);
+  },
   getLeaderboard: (id) => request(`/api/matches/${encodeURIComponent(id)}/leaderboard`),
   getMyPredictions: (id) => request(`/api/matches/${encodeURIComponent(id)}/predictions/me`),
   submitPrediction: (id, payload) =>
