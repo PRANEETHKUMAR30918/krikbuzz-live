@@ -27,8 +27,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.pathname.startsWith('/ws')) return;
 
-  // Cache GET /api/matches* for offline scorecard viewing
-  if (url.pathname.startsWith('/api/matches')) {
+  // Cache only public scorecard endpoints. Never cache authenticated or
+  // user-specific match APIs such as /chat or /predictions/me.
+  const isPublicMatchRead =
+    url.pathname === '/api/matches' ||
+    /^\\/api\\/matches\\/[^/]+$/.test(url.pathname) ||
+    /^\\/api\\/matches\\/[^/]+\\/balls$/.test(url.pathname);
+
+  if (isPublicMatchRead) {
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -42,6 +48,9 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
+
+  // Do not cache other API responses (especially authenticated user data).
+  if (url.pathname.startsWith('/api/')) return;
 
   // App shell: network-first with cache fallback
   event.respondWith(
