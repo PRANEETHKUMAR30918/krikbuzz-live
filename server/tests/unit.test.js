@@ -17,6 +17,7 @@ import {
   generateRuleCommentary,
   answerQuestionGrounded,
   verifyNumericGrounding,
+  createAIService,
 } from '../src/ai.js';
 
 test('formatOvers counts legal balls only', () => {
@@ -134,6 +135,47 @@ test('moderation blocks abuse & obfuscated profanity while allowing friendly ban
   assert.equal(ruleBasedModerate('you are an idiot').allowed, false);
   assert.equal(ruleBasedModerate('f*ck this bowler').allowed, false);
   assert.equal(ruleBasedModerate('kys loser').allowed, false);
+});
+
+
+test('remote AI cannot override deterministic wicket-taker facts', async () => {
+  const originalFetch = globalThis.fetch;
+  let remoteCalls = 0;
+  globalThis.fetch = async () => {
+    remoteCalls += 1;
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'Axar Patel (AUS) is the leading wicket-taker with 1 wicket for 6 runs.' }] } }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  try {
+    const service = createAIService({
+      aiProvider: 'gemini',
+      geminiApiKey: 'test-key',
+      geminiModel: 'test-model',
+      llmTimeoutMs: 1000,
+    });
+    const facts = {
+      title: 'India vs Australia · Live T5',
+      activeInnings: 2,
+      totalBallsRecorded: 30,
+      topWicketTaker: { name: 'Mitchell Starc', team: 'AUS', wickets: 0, runs: 6, overs: '1.0', economy: 6 },
+      innings1: {
+        shortName: 'IND', batting: [], bowling: [],
+      },
+      innings2: {
+        shortName: 'AUS', batting: [], bowling: [],
+      },
+    };
+
+    const answer = await service.askMatch('Who is the leading wicket-taker?', facts);
+    assert.match(answer.answer, /No bowler has taken a wicket yet/);
+    assert.doesNotMatch(answer.answer, /Axar Patel/);
+    assert.equal(answer.provider, 'grounded-local');
+    assert.equal(remoteCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('AI commentary and Q&A stay strictly grounded and refuse out-of-scope questions', () => {
