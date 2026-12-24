@@ -1,56 +1,30 @@
-version: "3.9"
-
-# Optional horizontal scaling setup (G1): 2 API/WS instances sharing Redis pub/sub
-# Run: docker compose up --build
 services:
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-
-  api-1:
-    image: node:22-alpine
-    working_dir: /app
-    volumes:
-      - .:/app
-      - shared-data:/app/data
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
     environment:
-      PORT: 4001
-      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
+      PORT: 4000
       DB_PATH: /app/data/krikbuzz.db
       SIMULATOR_ENABLED: "true"
-      SIMULATOR_INTERVAL_MS: 2500
-      JWT_SECRET: dev-cluster-secret-change-me
-    command: node server/src/index.js
     ports:
-      - "4001:4001"
-    depends_on:
-      redis:
-        condition: service_healthy
-
-  api-2:
-    image: node:22-alpine
-    working_dir: /app
+      - "4000:4000"
     volumes:
-      - .:/app
-      - shared-data:/app/data
-    environment:
-      PORT: 4002
-      REDIS_URL: redis://redis:6379
-      DB_PATH: /app/data/krikbuzz.db
-      SIMULATOR_ENABLED: "false"
-      JWT_SECRET: dev-cluster-secret-change-me
-    command: node server/src/index.js
-    ports:
-      - "4002:4002"
-    depends_on:
-      redis:
-        condition: service_healthy
+      - app-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
 
 volumes:
-  shared-data:
+  app-data:
