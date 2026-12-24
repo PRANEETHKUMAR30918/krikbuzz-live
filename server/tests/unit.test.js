@@ -16,6 +16,7 @@ import {
 import { ruleBasedModerate } from '../src/moderation.js';
 import { loadConfig } from '../src/config.js';
 import { signToken, createAuthMiddleware } from '../src/auth.js';
+import { createPubSub } from '../src/pubsub.js';
 import {
   generateRuleCommentary,
   answerQuestionGrounded,
@@ -359,4 +360,12 @@ test('JWT authentication accepts HS256 tokens and rejects unsigned tokens', () =
   assert.deepEqual(invoke(validToken), { statusCode: null, nextCalled: true });
   const unsignedToken = jwt.sign({ sub: userRow.id }, null, { algorithm: 'none' });
   assert.deepEqual(invoke(unsignedToken), { statusCode: 401, nextCalled: false });
+});
+
+
+test('production Redis configuration fails closed instead of silently using memory pub/sub', async () => {
+  await assert.rejects(
+    createPubSub({ nodeEnv: 'production', redisUrl: 'not-a-valid-redis-url' }),
+    /Redis was configured but could not be reached in production/
+  );
 });
