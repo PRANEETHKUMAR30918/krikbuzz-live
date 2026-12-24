@@ -58,6 +58,9 @@ export async function createPubSub(config) {
       },
     };
   } catch (err) {
+    if (config.nodeEnv === 'production') {
+      throw new Error(`Redis was configured but could not be reached in production; refusing a silent in-memory fallback: ${err.message}`);
+    }
     console.warn(`[PubSub] Redis unavailable (${err.message}); falling back to in-memory pub/sub.`);
     return {
       mode: 'memory',
