@@ -25,7 +25,7 @@ The browser uses the same-origin API and WebSocket endpoints in production. Vite
 - `server/src/cricket.js`: scorecard and match-state calculations from recorded deliveries.
 - `server/src/simulator.js`: demo and admin-triggered delivery generation, score settlement and AI commentary orchestration.
 - `server/src/wsHub.js`: WebSocket room membership, snapshot, replay, live event fan-out and heartbeat.
-- `server/src/pubsub.js`: in-process EventEmitter by default, Redis Pub/Sub when `REDIS_URL` is configured.
+- `server/src/pubsub.js`: in-process EventEmitter by default, Redis Pub/Sub when `REDIS_URL` is configured; production startup fails closed if an explicitly configured Redis service is unavailable.
 - `server/src/ai.js`: provider adapters, deterministic fallback answers, commentary, innings summary and numeric grounding checks.
 - `server/src/auth.js`: scrypt password hashing, JWT signing/verification and role resolution.
 - `server/src/predictions.js`: prediction bucket validation, lock rules and settlement scoring.
