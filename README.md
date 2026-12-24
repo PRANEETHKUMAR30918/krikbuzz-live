@@ -77,6 +77,17 @@ These credentials are for local development only. Change them before any public 
 
 Copy `.env.example` to `.env` to override credentials and configure provider keys. In production, the server validates the effective configuration: a unique 32+ character `JWT_SECRET`, valid admin/fan emails, distinct passwords of at least 12 characters, and exact non-wildcard HTTP(S) `CORS_ORIGIN` values. Do not commit `.env` or API keys.
 
+## Container deployment
+
+The repository includes a multi-stage, non-root Docker image and a single-instance Compose deployment. The current SQLite persistence layer is intentionally run as **one application instance**; do not scale this Compose service horizontally.
+
+1. Copy `.env.example` to `.env`.
+2. Set `NODE_ENV=production`, a unique `JWT_SECRET` of at least 32 characters, valid admin/fan emails, distinct passwords of at least 12 characters, and `CORS_ORIGIN` to the exact public frontend origin(s).
+3. Keep real AI provider keys only in this private `.env` file. Do not commit it.
+4. Build and start with `docker compose up --build -d`.
+5. Verify `http://localhost:4000/api/health` and inspect startup logs with `docker compose logs -f app`.
+
+The container runs as an unprivileged user and stores SQLite data in the persistent `app-data` volume. Back up that volume before upgrades. Redis-backed multi-instance deployment is deliberately not enabled by this Compose file: Redis Pub/Sub does not make SQLite safe for concurrent multi-host writers. See [ARCHITECTURE.md](ARCHITECTURE.md) before planning scale-out.
 ## AI configuration
 
 The application supports Gemini, Groq, OpenRouter and OpenAI-compatible APIs. Set one provider key in the server environment; the first configured provider in the documented priority order is selected. Without a key, deterministic grounded fallback behaviour remains available, but this does not demonstrate a live remote LLM integration.
