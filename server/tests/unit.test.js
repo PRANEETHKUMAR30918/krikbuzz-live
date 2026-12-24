@@ -1,4 +1,5 @@
 import test from 'node:test';
+import jwt from 'jsonwebtoken';
 import assert from 'node:assert/strict';
 import {
   formatOvers,
@@ -14,6 +15,7 @@ import {
 } from '../src/predictions.js';
 import { ruleBasedModerate } from '../src/moderation.js';
 import { loadConfig } from '../src/config.js';
+import { signToken, createAuthMiddleware } from '../src/auth.js';
 import {
   generateRuleCommentary,
   answerQuestionGrounded,
@@ -314,4 +316,47 @@ test('production configuration validates effective values, not only process envi
 test('configuration derives AI provider from final override values', () => {
   assert.equal(loadConfig({ geminiApiKey: 'test-key' }).aiProvider, 'gemini');
   assert.equal(loadConfig({ geminiApiKey: '', groqApiKey: 'test-key' }).aiProvider, 'groq');
+});
+
+
+test('JWT authentication accepts HS256 tokens and rejects unsigned tokens', () => {
+  const config = {
+    jwtSecret: 'unit-test-secret-that-is-long-enough-for-hmac',
+    jwtExpiresIn: '1h',
+  };
+  const userRow = {
+    id: 'user-1',
+    email: 'fan@example.com',
+    name: 'Test Fan',
+    role: 'fan',
+    created_at: '2026-01-01T00:00:00.000Z',
+  };
+  const db = {
+    getUserById: (id) => id === userRow.id ? userRow : null,
+  };
+  const { requireAuth } = createAuthMiddleware({ db, config });
+  const validToken = signToken({
+    id: userRow.id,
+    email: userRow.email,
+    name: userRow.name,
+    role: userRow.role,
+  }, config);
+
+  assert.equal(jwt.decode(validToken, { complete: true }).header.alg, 'HS256');
+
+  function invoke(token) {
+    let statusCode = null;
+    let nextCalled = false;
+    const req = { headers: { authorization: `Bearer ${token}` } };
+    const res = {
+      status(code) { statusCode = code; return this; },
+      json() { return this; },
+    };
+    requireAuth(req, res, () => { nextCalled = true; });
+    return { statusCode, nextCalled };
+  }
+
+  assert.deepEqual(invoke(validToken), { statusCode: null, nextCalled: true });
+  const unsignedToken = jwt.sign({ sub: userRow.id }, null, { algorithm: 'none' });
+  assert.deepEqual(invoke(unsignedToken), { statusCode: 401, nextCalled: false });
 });
