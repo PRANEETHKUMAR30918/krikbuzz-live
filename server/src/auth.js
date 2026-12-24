@@ -36,7 +36,7 @@ export function signToken(user, config) {
       role: user.role,
     },
     config.jwtSecret,
-    { expiresIn: config.jwtExpiresIn }
+    { expiresIn: config.jwtExpiresIn, algorithm: 'HS256' }
   );
 }
 
@@ -52,7 +52,7 @@ export function createAuthMiddleware({ db, config }) {
     const token = extractBearerToken(req);
     if (!token) return null;
     try {
-      const payload = jwt.verify(token, config.jwtSecret);
+      const payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
       const user = db.getUserById(payload.sub);
       if (!user) return null;
       return sanitizeUser(user);
