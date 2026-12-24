@@ -35,7 +35,12 @@ function connectWs(query = '') {
 
 function rejectWs(query = '') {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${ctx.wsUrl}?matchId=demo${query}`);
+    const url = new URL(ctx.wsUrl);
+    url.searchParams.set('matchId', 'demo');
+    for (const [key, value] of new URLSearchParams(query.replace(/^&/, ''))) {
+      url.searchParams.append(key, value);
+    }
+    const ws = new WebSocket(url.toString());
     const timeout = setTimeout(() => {
       ws.terminate();
       reject(new Error('WebSocket upgrade was not rejected'));
@@ -438,7 +443,7 @@ test('contract: WebSocket rejects malformed, duplicate, and future replay cursor
     assert.equal(await rejectWs(query), 400, `query ${query} should be rejected`);
   }
 
-  const valid = await connectWs('&since=0');
+  const valid = await connectWs('?matchId=demo&since=0');
   assert.ok(valid.ws.readyState === WebSocket.OPEN);
   valid.ws.close();
 });
