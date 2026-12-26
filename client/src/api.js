@@ -84,6 +84,7 @@ export const api = {
   createTournament: (payload) => request('/api/tournaments', { method: 'POST', body: payload }),
   updateTournamentStatus: (id, status) => request(`/api/tournaments/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } }),
   listFixtures: (id) => request(`/api/tournaments/${encodeURIComponent(id)}/fixtures`),
+  getTournamentStandings: (id) => request(`/api/tournaments/${encodeURIComponent(id)}/standings`),
   createFixture: (id, payload) => request(`/api/tournaments/${encodeURIComponent(id)}/fixtures`, { method: 'POST', body: payload }),
   updateFixtureStatus: (id, status) => request(`/api/fixtures/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } }),
   linkFixtureMatch: (id, matchId) => request(`/api/fixtures/${encodeURIComponent(id)}/match`, { method: 'PATCH', body: { matchId: matchId || null } }),
