@@ -194,3 +194,24 @@ test('Web Push metrics count successful, failed and expired subscriptions', asyn
     globalThis.fetch = originalFetch;
   }
 });
+
+test('disabled Web Push service does not query subscriptions or attempt delivery', async () => {
+  let queried = false;
+  const service = createWebPushService({
+    vapidPublicKey: '',
+    vapidPrivateKey: '',
+    vapidSubject: '',
+  }, {
+    getPushSubscriptions: () => { queried = true; return []; },
+    deletePushSubscription: () => {},
+  });
+  const result = await service.notifyWicket({
+    matchId: 'demo',
+    matchTitle: 'India vs Australia',
+    ball: { seq: 11, batter: 'A Batter' },
+  });
+  assert.equal(service.enabled, false);
+  assert.deepEqual(result, { delivered: 0, disabled: true });
+  assert.equal(queried, false);
+  assert.equal(service.getMetrics().attempts, 0);
+});
