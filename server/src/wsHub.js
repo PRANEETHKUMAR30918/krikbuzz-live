@@ -26,12 +26,18 @@ export function createWsHub({ server, db, pubsub }) {
     return rooms.get(matchId);
   }
 
-  function safeSend(ws, dataString) {
+  function safeSend(ws, dataString, onWritten = null) {
     if (ws.readyState !== WebSocket.OPEN) return false;
     try {
-      ws.send(dataString, (error) => { if (error) metrics.sendErrors += 1; });
-      metrics.framesSent += 1;
-      metrics.bytesSent += Buffer.byteLength(dataString);
+      ws.send(dataString, (error) => {
+        if (error) {
+          metrics.sendErrors += 1;
+          return;
+        }
+        metrics.framesSent += 1;
+        metrics.bytesSent += Buffer.byteLength(dataString);
+        onWritten?.();
+      });
       return true;
     } catch {
       metrics.sendErrors += 1;
@@ -50,10 +56,13 @@ export function createWsHub({ server, db, pubsub }) {
         return; // Deduplicate strictly
       }
       client.lastSentSeq = seq;
-      metrics.liveBallDeliveries += 1;
     }
 
-    safeSend(client.ws, event._serialized || JSON.stringify(event));
+    safeSend(
+      client.ws,
+      event._serialized || JSON.stringify(event),
+      event.type === 'ball' ? () => { metrics.liveBallDeliveries += 1; } : null
+    );
   }
 
   // Subscribe to Redis / memory pub/sub channels for cross-instance fan-out (G1)
@@ -191,10 +200,10 @@ export function createWsHub({ server, db, pubsub }) {
                 type: 'ball',
                 ...ball,
                 replay: true,
-              })
+              }),
+              () => { metrics.replayedBallDeliveries += 1; }
             );
             client.lastSentSeq = ball.seq;
-            metrics.replayedBallDeliveries += 1;
             cursor = ball.seq;
           }
 
