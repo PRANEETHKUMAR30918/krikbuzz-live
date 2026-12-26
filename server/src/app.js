@@ -218,7 +218,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       return res.status(400).json({ error: 'Valid email and password are required' });
     }
 
-    const rateLimitResponse = enforceAuthRateLimit(req, res);
+    const rateLimitResponse = await enforceAuthRateLimit(req, res);
     if (rateLimitResponse) return rateLimitResponse;
 
     const userRow = db.getUserByEmail(email.trim().toLowerCase());
