@@ -17,7 +17,7 @@ import {
 } from './predictions.js';
 import { moderateMessage } from './moderation.js';
 import { calculateChaseProbability, buildWhatIfScenarios } from './intelligence.js';
-import { buildMatchAnalytics } from './analytics.js';
+import { buildMatchAnalytics, calculateNetRunRate } from './analytics.js';
 import { validatePushSubscription } from './webPush.js';
 
 export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pushService }) {
@@ -281,9 +281,10 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
 
     const table = new Map();
     const ensureTeam = (team) => {
-      if (!table.has(team.shortName)) {
-        table.set(team.shortName, {
-          team: team.shortName,
+      const key = team.shortName || team.name;
+      if (!table.has(key)) {
+        table.set(key, {
+          team: key,
           name: team.name,
           matchesPlayed: 0,
           wins: 0,
@@ -291,9 +292,13 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
           ties: 0,
           noResults: 0,
           points: 0,
+          runsScored: 0,
+          ballsFaced: 0,
+          runsConceded: 0,
+          ballsBowled: 0,
         });
       }
-      return table.get(team.shortName);
+      return table.get(key);
     };
 
     for (const fixture of db.listFixtures(tournament.id)) {
@@ -312,10 +317,26 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       const match = hydrateMatch(storedMatch);
       if (!match.innings1 || !match.innings2) continue;
 
-      teamA.matchesPlayed += 1;
-      teamB.matchesPlayed += 1;
+      const quotaBalls = Number(match.maxOvers || storedMatch.maxOvers || 0) * 6;
+      const inningsBalls = (innings) => innings.isAllOut
+        ? quotaBalls
+        : Number(innings.legalBalls || 0);
       const firstRuns = Number(match.innings1.runs || 0);
       const secondRuns = Number(match.innings2.runs || 0);
+      const firstBalls = inningsBalls(match.innings1);
+      const secondBalls = inningsBalls(match.innings2);
+
+      teamA.matchesPlayed += 1;
+      teamB.matchesPlayed += 1;
+      teamA.runsScored += firstRuns;
+      teamA.ballsFaced += firstBalls;
+      teamA.runsConceded += secondRuns;
+      teamA.ballsBowled += secondBalls;
+      teamB.runsScored += secondRuns;
+      teamB.ballsFaced += secondBalls;
+      teamB.runsConceded += firstRuns;
+      teamB.ballsBowled += firstBalls;
+
       if (firstRuns === secondRuns) {
         teamA.ties += 1;
         teamB.ties += 1;
@@ -332,14 +353,22 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       }
     }
 
-    const standings = [...table.values()].sort((a, b) =>
-      b.points - a.points || b.wins - a.wins || a.name.localeCompare(b.name)
+    const standings = [...table.values()].map((team) => ({
+      ...team,
+      netRunRate: calculateNetRunRate({
+        runsScored: team.runsScored,
+        ballsFaced: team.ballsFaced,
+        runsConceded: team.runsConceded,
+        ballsBowled: team.ballsBowled,
+      }),
+    })).sort((a, b) =>
+      b.points - a.points || b.wins - a.wins || b.netRunRate - a.netRunRate || a.name.localeCompare(b.name)
     );
     return res.json({
       tournamentId: tournament.id,
       pointsSystem: { win: 2, tie: 1, noResult: 1, loss: 0 },
       standings,
-      note: 'Only completed fixtures linked to completed two-innings match centres are scored. Net run rate is not calculated.',
+      note: 'Net run rate uses completed linked match deliveries; all-out innings count as the full scheduled overs quota.',
     });
   });
 
