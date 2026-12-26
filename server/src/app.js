@@ -81,6 +81,30 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
     res.json({ status: 'ok' });
   });
 
+  // Admin-only operational telemetry. Never expose connection topology or
+  // process details through the public health endpoint.
+  app.get('/api/admin/operations', requireAuth, requireRole('admin'), (_req, res) => {
+    const memory = process.memoryUsage();
+    return res.json({
+      generatedAt: new Date().toISOString(),
+      runtime: {
+        node: process.version,
+        uptimeSeconds: Math.floor(process.uptime()),
+        memory: {
+          rssBytes: memory.rss,
+          heapUsedBytes: memory.heapUsed,
+          heapTotalBytes: memory.heapTotal,
+          externalBytes: memory.external,
+        },
+      },
+      realtime: wsHub.getMetrics(),
+      pubsub: { mode: pubsub.mode },
+      simulator: {
+        enabled: config.simulatorEnabled,
+      },
+    });
+  });
+
   // -------------------------------------------------------
   // Auth (M1)
   // -------------------------------------------------------
