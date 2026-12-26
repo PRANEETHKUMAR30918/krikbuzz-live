@@ -8,6 +8,7 @@ export function TournamentManager({ onOpenMatch }) {
   const [tournaments, setTournaments] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [fixtures, setFixtures] = useState([]);
+  const [matches, setMatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -21,9 +22,10 @@ export function TournamentManager({ onOpenMatch }) {
     setLoading(true);
     setError('');
     try {
-      const result = await api.listTournaments();
+      const [result, matchResult] = await Promise.all([api.listTournaments(), api.listMatches()]);
       const items = result.tournaments || [];
       setTournaments(items);
+      setMatches(matchResult.matches || []);
       const nextId = preferredId || (items.some((item) => item.id === selectedId) ? selectedId : items[0]?.id || '');
       setSelectedId(nextId);
       if (nextId) {
@@ -125,6 +127,22 @@ export function TournamentManager({ onOpenMatch }) {
     }
   }
 
+  async function linkFixtureMatchForFixture(id, matchId) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await api.linkFixtureMatch(id, matchId);
+      setFixtures((items) => items.map((item) => item.id === id ? result.fixture : item));
+      setNotice(matchId ? 'Fixture linked to its match centre.' : 'Match centre link removed.');
+    } catch (err) {
+      setError(err.message || 'Could not link match centre');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const selected = tournaments.find((item) => item.id === selectedId);
 
   return (
@@ -177,6 +195,12 @@ export function TournamentManager({ onOpenMatch }) {
                     <select aria-label={`Status for ${fixture.teamA.shortName} vs ${fixture.teamB.shortName}`} value={fixture.status} disabled={busy} onChange={(e) => changeFixtureStatus(fixture.id, e.target.value)} className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] text-slate-200"><option value="scheduled">Scheduled</option><option value="live">Live</option><option value="completed">Completed</option><option value="abandoned">Abandoned</option></select>
                   </div>
                   <p className="mt-1 text-[10px] text-slate-500">{fixture.venue || 'Venue TBA'}{fixture.scheduledAt ? ` · ${new Date(fixture.scheduledAt).toLocaleString()}` : ' · Date TBA'}</p>
+                  <label className="mt-2 block text-[10px] text-slate-400">Linked match centre
+                    <select aria-label={`Match centre for ${fixture.teamA.shortName} vs ${fixture.teamB.shortName}`} value={fixture.matchId || ''} disabled={busy} onChange={(event) => linkFixtureMatchForFixture(fixture.id, event.target.value)} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] text-slate-200">
+                      <option value="">Not linked</option>
+                      {matches.filter((match) => [match.teamA?.shortName, match.teamB?.shortName].sort().join('|') === [fixture.teamA.shortName, fixture.teamB.shortName].sort().join('|')).map((match) => <option key={match.id} value={match.id}>{match.title} · {match.status}</option>)}
+                    </select>
+                  </label>
                   {fixture.matchId && onOpenMatch && <button type="button" onClick={() => onOpenMatch(fixture.matchId)} className="mt-2 text-[10px] font-bold text-emerald-300 hover:text-emerald-200">Open match centre →</button>}
                 </article>)}
               </div>
