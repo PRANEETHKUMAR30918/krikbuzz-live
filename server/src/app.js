@@ -19,8 +19,9 @@ import { moderateMessage } from './moderation.js';
 import { createSlidingWindowLimiter } from './ratelimit.js';
 import { calculateChaseProbability, buildWhatIfScenarios } from './intelligence.js';
 import { buildMatchAnalytics } from './analytics.js';
+import { validatePushSubscription } from './webPush.js';
 
-export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
+export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pushService }) {
   const app = express();
   const { optionalAuth, requireAuth, requireRole } = createAuthMiddleware({
     db,
@@ -83,6 +84,36 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
     res.json({ status: 'ok' });
   });
 
+  app.get('/api/push/public-key', (_req, res) => {
+    return res.json({ enabled: Boolean(pushService?.enabled), publicKey: pushService?.publicKey || null });
+  });
+
+  app.post('/api/push/subscribe', requireAuth, (req, res) => {
+    if (!pushService?.enabled) return res.status(503).json({ error: 'Web Push is not configured on this deployment' });
+    const { matchId, subscription } = req.body || {};
+    if (typeof matchId !== 'string' || !matchId.trim() || !validatePushSubscription(subscription)) {
+      return res.status(400).json({ error: 'A valid matchId and browser push subscription are required' });
+    }
+    if (!db.getMatch(matchId)) return res.status(404).json({ error: 'Match not found' });
+    db.savePushSubscription({
+      userId: req.user.id,
+      matchId,
+      endpoint: subscription.endpoint,
+      p256dh: subscription.keys.p256dh,
+      auth: subscription.keys.auth,
+    });
+    return res.status(201).json({ subscribed: true, matchId });
+  });
+
+  app.delete('/api/push/subscribe', requireAuth, (req, res) => {
+    const endpoint = req.body?.endpoint;
+    if (typeof endpoint !== 'string' || endpoint.length > 2048) {
+      return res.status(400).json({ error: 'A valid subscription endpoint is required' });
+    }
+    db.deletePushSubscription(endpoint, req.user.id);
+    return res.json({ subscribed: false });
+  });
+
   app.get('/api/admin/matches/:id/integrity', requireAuth, requireRole('admin'), (req, res) => {
     const report = db.getBallSequenceIntegrity(req.params.id);
     if (!report) return res.status(404).json({ error: 'Match not found' });
@@ -107,6 +138,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
       },
       realtime: wsHub.getMetrics(),
       pubsub: { mode: pubsub.mode },
+      push: { enabled: Boolean(pushService?.enabled) },
       ai: {
         provider: aiService.provider,
         remoteEnabled: Boolean(aiService.hasRemoteLLM),
