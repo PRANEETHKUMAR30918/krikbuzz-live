@@ -541,7 +541,20 @@ export function createAIService(config) {
       });
       if (text) {
         const clean = text.replace(/\s+/g, ' ').replace(/^"|"$/g, '').trim();
-        return { commentary: clean, aiGenerated: true };
+        const words = clean.split(/\s+/).filter(Boolean);
+        const sentenceCount = (clean.match(/[.!?](?:\s|$)/g) || []).length;
+        const supportedNumbers = new Set(extractNumbers(JSON.stringify(ballData)));
+        const unsupportedNumbers = extractNumbers(clean).filter((number) => !supportedNumbers.has(number));
+        if (
+          clean.length > 0 &&
+          clean.length <= 240 &&
+          words.length <= 20 &&
+          sentenceCount <= 1 &&
+          !/[{}\[\]\n]/.test(clean) &&
+          unsupportedNumbers.length === 0
+        ) {
+          return { commentary: clean, aiGenerated: true };
+        }
       }
     } catch {
       // Never block or break live feed on LLM errors
@@ -552,49 +565,13 @@ export function createAIService(config) {
   async function askMatch(question, facts) {
     const local = answerQuestionGrounded(question, facts);
 
-    // Known question types are answered from deterministic match facts.
-    // A remote model must never overwrite a verified scorecard-derived answer:
-    // numeric presence somewhere in MATCH_FACTS is not proof that a number
-    // belongs to the player/statistic the model associates it with.
-    if (!hasRemoteLLM || !local.refused) {
-      return {
-        ...local,
-        provider: 'grounded-local',
-      };
-    }
-
-    try {
-      const llmText = await callLLM({
-        systemPrompt:
-          'You are Krikbuzz Live AI match analyst. Answer the user question using ONLY the exact numbers and facts in MATCH_FACTS JSON. NEVER invent, estimate, or extrapolate any number. If the answer is not in MATCH_FACTS, say clearly that the stored match data does not include it. Keep your answer concise (1-3 sentences).',
-        userPrompt: `MATCH_FACTS:\n${JSON.stringify(facts)}\n\nQUESTION: ${question}`,
-        temperature: 0.1,
-        maxTokens: 160,
-      });
-
-      if (llmText) {
-        const check = verifyNumericGrounding(llmText, facts);
-        if (check.grounded) {
-          return {
-            answer: llmText,
-            grounded: true,
-            refused: false,
-            sources: ['match-facts', config.aiProvider],
-            provider: config.aiProvider,
-          };
-        }
-        // Hallucination guardrail triggered! Fall back to verified deterministic answer.
-        return {
-          ...local,
-          provider: 'grounded-guardrail-fallback',
-          guardrailTriggered: true,
-        };
-      }
-    } catch {
-      // Fall back cleanly to grounded deterministic answer
-    }
-
-    return { ...local, provider: 'grounded-local' };
+    // The deterministic resolver is the trust boundary: it either returns a
+    // fact-backed answer or an explicit refusal. Never send refused/unknown
+    // questions to a generative model, and never let a model reinterpret facts.
+    return {
+      ...local,
+      provider: 'grounded-local',
+    };
   }
 
   async function generateInningsSummary(teamName, scorecard, maxOvers) {
