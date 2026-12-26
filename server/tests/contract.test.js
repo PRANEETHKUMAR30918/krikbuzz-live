@@ -200,6 +200,18 @@ test('tournaments: public discovery and admin-only tournament and fixture manage
   assert.equal(updatedFixture.status, 200);
   assert.equal(updatedFixture.data.fixture.status, 'live');
 
+  const abandonedFixture = await req(`/api/fixtures/${fixture.data.fixture.id}/status`, {
+    method: 'PATCH',
+    token: admin.data.token,
+    body: { status: 'abandoned' },
+  });
+  assert.equal(abandonedFixture.status, 200);
+  const abandonedStandings = await req(`/api/tournaments/${tournamentId}/standings`);
+  assert.equal(abandonedStandings.status, 200);
+  assert.ok(abandonedStandings.data.standings.every((row) =>
+    row.matchesPlayed === 1 && row.noResults === 1 && row.points === 1
+  ), 'an abandoned fixture counts as played and awards one point to each team');
+
   const updatedTournament = await req(`/api/tournaments/${tournamentId}/status`, {
     method: 'PATCH',
     token: admin.data.token,
