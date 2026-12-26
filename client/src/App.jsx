@@ -26,6 +26,7 @@ export default function App() {
   const [selectedMatchId, setSelectedMatchId] = useState('demo');
   const [match, setMatch] = useState(null);
   const [balls, setBalls] = useState([]);
+  const [socketBootstrap, setSocketBootstrap] = useState(null);
   const [leaderboard, setLeaderboard] = useState([]);
   const [myPredictions, setMyPredictions] = useState([]);
   const [chatMessages, setChatMessages] = useState([]);
@@ -72,26 +73,27 @@ export default function App() {
       setError('');
       setMatch(null);
       setBalls([]);
+      setSocketBootstrap(null);
       setLeaderboard([]);
       setMyPredictions([]);
       setChatMessages([]);
       setInningsSummaries([]);
       try {
-        const [{ matches: list }, { match: detail }, { balls: allBalls }, { leaderboard: lb }, { messages: chat }] =
+        const [{ matches: list }, bootstrap, { leaderboard: lb }, { messages: chat }] =
           await Promise.all([
             api.listMatches(),
-            api.getMatch(selectedMatchId),
-            api.getBallsSince(selectedMatchId, 0),
+            api.getMatchBootstrap(selectedMatchId),
             api.getLeaderboard(selectedMatchId),
             api.getChat(selectedMatchId),
           ]);
+        const detail = bootstrap.match;
 
         if (cancelled) return;
         setMatches(list);
         setMatch(detail);
         setInningsSummaries(detail.inningsSummaries || []);
-        const cycleBalls = allBalls
-          .filter((b) => b.cycle === detail.cycle)
+        const cycleBalls = bootstrap.balls
+          .filter((b) => b.cycle === bootstrap.cycle)
           .sort((a, b) => b.seq - a.seq);
         setBalls(cycleBalls);
         setLeaderboard(lb);
@@ -100,6 +102,7 @@ export default function App() {
 
         cacheOfflineData(`match_${selectedMatchId}`, detail);
         cacheOfflineData(`balls_${selectedMatchId}`, cycleBalls.slice(0, 60));
+        setSocketBootstrap({ matchId: selectedMatchId, lastSeq: bootstrap.lastSeq });
         cacheOfflineData('matches_list', list);
       } catch (err) {
         if (cancelled) return;
@@ -111,6 +114,12 @@ export default function App() {
           setMatch(cachedMatch);
           setBalls(cachedBalls || []);
           setMatches(cachedList || [cachedMatch]);
+          setSocketBootstrap({
+            matchId: selectedMatchId,
+            lastSeq: Number.isSafeInteger(cachedMatch.lastSeq) && cachedMatch.lastSeq >= 0
+              ? cachedMatch.lastSeq
+              : 0,
+          });
           setIsOfflineCached(true);
         } else {
           setError(err.message || 'Unable to load match centre');
@@ -147,6 +156,8 @@ export default function App() {
   // Real-time WebSocket connection with automatic gapless replay
   const { connectionState, replayedCount } = useMatchSocket({
     matchId: selectedMatchId,
+    enabled: socketBootstrap?.matchId === selectedMatchId,
+    initialSeq: socketBootstrap?.lastSeq ?? null,
     onSnapshot: (msg) => {
       if (msg.match) {
         setMatch({
