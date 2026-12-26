@@ -37,7 +37,7 @@ export default function App() {
   const [activePage, setActivePage] = useState(() => {
     if (typeof window === 'undefined') return 'home';
     const params = new URLSearchParams(window.location.search);
-    return params.get('page') === 'match' || params.has('match') ? 'match' : 'home';
+    return params.get('page') === 'home' ? 'home' : (params.get('page') === 'match' || params.has('match') ? 'match' : 'home');
   });
   const [match, setMatch] = useState(null);
   const [balls, setBalls] = useState([]);
@@ -379,7 +379,7 @@ export default function App() {
       url.searchParams.set('page', 'match');
       url.searchParams.set('match', selectedMatchId);
     } else {
-      url.searchParams.delete('page');
+      url.searchParams.set('page', 'home');
     }
     window.history.replaceState({}, '', url);
   }
