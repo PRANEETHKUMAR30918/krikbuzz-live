@@ -173,6 +173,17 @@ test('fan poll: authenticated fan can vote once and live totals are returned', a
   assert.equal(invalid.status, 400);
 });
 
+test('fan poll: new match cycle receives a fresh poll', () => {
+  const before = ctx.db.getActivePoll('rcb-mi');
+  assert.equal(before.cycle, 1);
+  const nextMatch = ctx.db.startNewMatchCycle('rcb-mi');
+  const after = ctx.db.getActivePoll('rcb-mi');
+  assert.equal(nextMatch.cycle, 2);
+  assert.equal(after.cycle, 2);
+  assert.equal(after.totalVotes, 0);
+  assert.notEqual(after.id, before.id);
+});
+
 test('contract: auth rejects oversized or malformed signup and login input', async () => {
   const cases = [
     { email: 'not-an-email', password: 'password123', name: 'Valid Name' },
