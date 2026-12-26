@@ -80,6 +80,21 @@ export function OperationsPanel({ matchId }) {
               ))}
             </div>
           )}
+          {report.push?.metrics && (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Web Push delivery metrics">
+              {[
+                ['Push attempts', report.push.metrics.attempts],
+                ['Delivered', report.push.metrics.delivered],
+                ['Failed', report.push.metrics.failed],
+                ['Expired endpoints', report.push.metrics.expired],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl border border-slate-800 bg-pitch-950/70 p-2.5">
+                  <p className="text-[10px] text-slate-500">{label}</p>
+                  <p className="mt-1 font-mono text-sm font-bold text-white">{Number(value || 0).toLocaleString()}</p>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-400">
             <span>Runtime {report.runtime.uptimeSeconds}s</span>
             <span>RSS {formatBytes(report.runtime.memory.rssBytes)}</span>
