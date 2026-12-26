@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {computeInningsScorecard} from '../src/cricket.js';import {independentlyScoreDeliveries} from '../src/independentScorer.js';
+function random(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/0x100000000;};}
+test('independent scorer matches production totals across 500 deterministic innings',()=>{const r=random(0x4b52494b),types=[null,null,null,'wide','noball','bye','legbye'];
+for(let n=0;n<500;n++){const balls=[];let legal=0;while(legal<30&&balls.length<55){const type=types[Math.floor(r()*types.length)],isLegal=type!=='wide'&&type!=='noball',bat=[0,0,1,2,3,4,6][Math.floor(r()*7)],extras=type==='wide'||type==='noball'?1:type==='bye'||type==='legbye'?1+Math.floor(r()*3):0,wicket=r()<.035;
+balls.push({id:String(balls.length),seq:balls.length+1,innings:1,over:Math.floor(legal/6)+1,ballInOver:legal%6+1,isLegal,extraType:type,batterRuns:bat,extras,totalRuns:bat+extras,isWicket:wicket,wicketType:wicket?(r()<.5?'run out':'bowled'):null,batter:'Batter A',nonStriker:'Batter B',bowler:'Bowler A'});if(isLegal)legal++;}
+const a=independentlyScoreDeliveries(balls),p=computeInningsScorecard(balls,5);for(const k of ['runs','wickets','legalBalls','dotBalls','fours','sixes'])assert.equal(a[k],p[k],'case '+n+' '+k);assert.deepEqual(a.extras,p.extras,'case '+n);assert.equal(a.bowlerRuns,p.bowling[0]?.runs??0,'case '+n);assert.equal(a.bowlerWickets,p.bowling[0]?.wickets??0,'case '+n);}
+});
