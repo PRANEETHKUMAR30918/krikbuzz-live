@@ -80,7 +80,7 @@ export async function moderateMessage(text, aiService = null) {
     return ruleResult;
   }
 
-  if (aiService && aiService.hasRemoteLLM) {
+  if (aiService?.hasRemoteLLM) {
     try {
       const llmResult = await aiService.checkModeration(text);
       if (llmResult && llmResult.allowed === false) {
@@ -92,7 +92,22 @@ export async function moderateMessage(text, aiService = null) {
         };
       }
     } catch {
-      // Fail open to rules-only if remote LLM times out; never break live fan chat.
+      return {
+        allowed: false,
+        unavailable: true,
+        reason: 'AI moderation is temporarily unavailable. Please retry shortly.',
+        category: 'moderation-unavailable',
+        provider: aiService.provider,
+      };
+    }
+    if (!llmResult || typeof llmResult.allowed !== 'boolean') {
+      return {
+        allowed: false,
+        unavailable: true,
+        reason: 'AI moderation returned an invalid response. Please retry shortly.',
+        category: 'moderation-unavailable',
+        provider: aiService.provider,
+      };
     }
   }
 
