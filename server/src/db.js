@@ -543,6 +543,12 @@ export function createDatabase(config) {
       return this.listFixtures(row.tournament_id).find((fixture) => fixture.id === id) || null;
     },
 
+    getFixtureByMatchId(matchId) {
+      if (!matchId) return null;
+      const row = db.prepare('SELECT id FROM fixtures WHERE match_id = ? LIMIT 1').get(matchId);
+      return row ? this.getFixture(row.id) : null;
+    },
+
     linkFixtureMatch(id, matchId) {
       const fixture = this.getFixture(id);
       if (!fixture) return null;
