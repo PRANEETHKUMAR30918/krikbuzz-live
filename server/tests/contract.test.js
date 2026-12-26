@@ -113,7 +113,35 @@ test('security: operations telemetry is admin-only and reports realtime counters
   assert.equal(typeof result.data.runtime.memory.rssBytes, 'number');
   assert.equal(typeof result.data.ai.provider, 'string');
   assert.equal(typeof result.data.ai.remoteEnabled, 'boolean');
+  assert.equal(typeof result.data.ai.metrics.remoteRequests, 'number');
+  assert.equal(typeof result.data.ai.metrics.commentaryFallbacks, 'number');
+  assert.equal(typeof result.data.ai.metrics.askRefusals, 'number');
+  assert.equal(result.data.push.enabled, false);
   assert.equal(result.data.scaling.multiInstanceReady, false);
+});
+
+test('security: Web Push subscription routes require authentication and safe configuration', async () => {
+  const publicKey = await req('/api/push/public-key');
+  assert.equal(publicKey.status, 200);
+  assert.equal(publicKey.data.enabled, false);
+  assert.equal(publicKey.data.publicKey, null);
+
+  const unauthenticated = await req('/api/push/subscribe', {
+    method: 'POST',
+    body: { matchId: 'demo', subscription: {} },
+  });
+  assert.equal(unauthenticated.status, 401);
+
+  const fan = await req('/api/auth/signup', {
+    method: 'POST',
+    body: { email: 'push-fan@test.com', password: 'password123', name: 'Push Fan' },
+  });
+  const notConfigured = await req('/api/push/subscribe', {
+    method: 'POST',
+    token: fan.data.token,
+    body: { matchId: 'demo', subscription: {} },
+  });
+  assert.equal(notConfigured.status, 503);
 });
 
 test('security: match integrity report is admin-only and validates sequence continuity', async () => {
