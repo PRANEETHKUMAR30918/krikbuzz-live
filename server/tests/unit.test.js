@@ -13,7 +13,7 @@ import {
   scorePrediction,
   isOverLocked,
 } from '../src/predictions.js';
-import { ruleBasedModerate } from '../src/moderation.js';
+import { ruleBasedModerate, moderateMessage } from '../src/moderation.js';
 import { loadConfig } from '../src/config.js';
 import { signToken, createAuthMiddleware } from '../src/auth.js';
 import { createPubSub } from '../src/pubsub.js';
@@ -168,6 +168,27 @@ test('isOverLocked locks started overs and keeps future overs open', () => {
   assert.equal(isOverLocked({ innings: 1, over: 2, cycleBalls, matchState: state, maxOvers: 5 }).locked, false);
 });
 
+
+
+test('AI moderation fails closed when a configured provider is unavailable or invalid', async () => {
+  const unavailable = await moderateMessage('Great shot by the batter!', {
+    hasRemoteLLM: true,
+    provider: 'test-provider',
+    async checkModeration() { throw new Error('provider timeout'); },
+  });
+  assert.equal(unavailable.allowed, false);
+  assert.equal(unavailable.unavailable, true);
+  assert.equal(unavailable.category, 'moderation-unavailable');
+
+  const invalid = await moderateMessage('Great shot by the batter!', {
+    hasRemoteLLM: true,
+    provider: 'test-provider',
+    async checkModeration() { return { allowed: 'yes' }; },
+  });
+  assert.equal(invalid.allowed, false);
+  assert.equal(invalid.unavailable, true);
+});
+
 test('moderation blocks abuse & obfuscated profanity while allowing friendly banter', () => {
   assert.equal(ruleBasedModerate('What a six by Kohli!!').allowed, true);
   assert.equal(ruleBasedModerate('IND needs to bowl tighter lines here').allowed, true);
@@ -212,6 +233,16 @@ test('remote AI cannot override deterministic wicket-taker facts', async () => {
     assert.doesNotMatch(answer.answer, /Axar Patel/);
     assert.equal(answer.provider, 'grounded-local');
     assert.equal(remoteCalls, 0);
+
+    const refused = await service.askMatch('What is the weather forecast?', facts);
+    assert.equal(refused.refused, true);
+    assert.equal(remoteCalls, 0, 'refused questions must never be sent to the LLM');
+
+    const commentary = await service.generateCommentary(
+      { over: 1, ballInOver: 1, batter: 'Test Batter', bowler: 'Test Bowler', batterRuns: 0, extras: 0, totalRuns: 0, extraType: null, isWicket: false },
+      { runs: 0, wickets: 0, legalBalls: 1 }
+    );
+    assert.equal(commentary.aiGenerated, false, 'unsupported model numbers must fall back to grounded commentary');
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -368,4 +399,24 @@ test('production Redis configuration fails closed instead of silently using memo
     createPubSub({ nodeEnv: 'production', redisUrl: 'not-a-valid-redis-url' }),
     /Redis was configured but could not be reached in production/
   );
+});
+
+
+test('Redis chat rate limits are atomic and shared across independent app instances', {
+  skip: !process.env.REDIS_URL,
+}, async () => {
+  const a = await createPubSub({ redisUrl: process.env.REDIS_URL, nodeEnv: 'test' });
+  const b = await createPubSub({ redisUrl: process.env.REDIS_URL, nodeEnv: 'test' });
+  const key = `unit-test:${Date.now()}:${Math.random()}`;
+  try {
+    for (let i = 0; i < 5; i++) {
+      const result = await a.checkRateLimit(key, { max: 5, windowMs: 10000 });
+      assert.equal(result.allowed, true);
+    }
+    const blocked = await b.checkRateLimit(key, { max: 5, windowMs: 10000 });
+    assert.equal(blocked.allowed, false);
+    assert.ok(blocked.retryAfterSec > 0);
+  } finally {
+    await Promise.all([a.close(), b.close()]);
+  }
 });
