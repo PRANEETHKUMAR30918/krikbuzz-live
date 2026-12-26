@@ -31,6 +31,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - Voice input for Ask the Match (English/Hindi where browser speech recognition supports them) and spoken answers through browser speech synthesis.
 - **Full-feed match analytics:** server-derived Manhattan, worm, partnership, run-rate progression, scoring distribution, boundary and extras aggregates. Analytics are not truncated to the last 120 client-side feed entries.
 - **AI transparency:** admin telemetry reports remote requests/failures, validated commentary, deterministic fallbacks, grounded refusals and aggregate latency.
+- **Redis coordination:** cross-instance WebSocket fan-out, atomic chat/authentication rate limits, and a renewable simulator leader lease. Shared database persistence is still required for safe multi-instance deployment.
 - Optional Redis Pub/Sub adapter for cross-process event fan-out (not a substitute for shared persistence).
 - **Match intelligence:** transparent deterministic chase-probability heuristic and next-over what-if scenarios, explicitly labelled uncalibrated.
 - **Fan polls:** persistent match polls with one vote per authenticated account and live WebSocket result updates.
@@ -39,7 +40,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **Over checkpoints:** immutable score snapshots are persisted at completed-over and innings boundaries for timeline hydration.
 - **Operations dashboard:** admin-only process, WebSocket delivery, replay and error counters, AI quality/latency aggregates, push configuration status and ball-sequence/database integrity checks.
 
-**Scaling note:** Redis Pub/Sub alone does not make SQLite a shared multi-instance database, elect a single simulator, or distribute chat rate limits. G1 should not be described as production-ready horizontal scaling until persistence is migrated to a shared database such as PostgreSQL and distributed coordination/rate limiting is added. See [ARCHITECTURE.md](ARCHITECTURE.md).
+**Scaling note:** Redis now provides cross-instance WebSocket fan-out, atomic chat and authentication rate limits, and a renewable single-leader lease for the demo simulator. SQLite is still local to each application process, so this is not yet a safe multi-instance production deployment. Shared persistence (for example PostgreSQL), migration tooling, backup/restore procedures and a deployment-level smoke test are still required before horizontal scale-out. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Requirements
 
