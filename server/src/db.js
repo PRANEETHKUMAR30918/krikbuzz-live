@@ -625,16 +625,29 @@ export function createDatabase(config) {
         )
         .all(matchId);
 
-      return rows.map((row, idx) => ({
-        rank: idx + 1,
-        userId: row.user_id,
-        name: row.name,
-        points: Number(row.points),
-        exactHits: Number(row.exact_hits),
-        nearHits: Number(row.near_hits),
-        predictionsCount: Number(row.predictions_count),
-        scoredCount: Number(row.scored_count),
-      }));
+      return rows.map((row, idx) => {
+        const rank = idx + 1;
+        const points = Number(row.points);
+        const exactHits = Number(row.exact_hits);
+        const nearHits = Number(row.near_hits);
+        const predictionsCount = Number(row.predictions_count);
+        const badges = [];
+        if (rank === 1 && points > 0) badges.push('Leaderboard leader');
+        if (exactHits >= 3) badges.push('Sharp shooter');
+        if (nearHits >= 5) badges.push('Consistent predictor');
+        if (predictionsCount >= 5) badges.push('Active fan');
+        return {
+          rank,
+          userId: row.user_id,
+          name: row.name,
+          points,
+          exactHits,
+          nearHits,
+          predictionsCount,
+          scoredCount: Number(row.scored_count),
+          badges,
+        };
+      });
     },
 
     // Fan polls
