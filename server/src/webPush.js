@@ -35,9 +35,10 @@ function vapidPrivateKey(config) {
     },
     format: 'jwk',
   });
-  const derived = crypto.createPublicKey(key).export({ format: 'jwk' });
-  if (derived.x !== b64url(publicBytes.subarray(1, 33)) ||
-      derived.y !== b64url(publicBytes.subarray(33, 65))) {
+  const derivedEcdh = crypto.createECDH('prime256v1');
+  derivedEcdh.setPrivateKey(privateBytes);
+  const derivedPublic = derivedEcdh.getPublicKey();
+  if (!derivedPublic.equals(publicBytes)) {
     throw new Error('VAPID public and private keys do not form a matching pair');
   }
   return { publicBytes, key };
