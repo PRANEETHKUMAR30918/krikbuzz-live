@@ -16,6 +16,6 @@
     "ws": "^8.18.0"
   },
   "optionalDependencies": {
-    "redis": "^4.7.0"
+    "redis": "^6.4.0"
   }
 }
