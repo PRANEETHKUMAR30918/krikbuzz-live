@@ -27,6 +27,7 @@ import { MatchMoments } from './components/MatchMoments.jsx';
 import { MatchTimeline } from './components/MatchTimeline.jsx';
 import { MatchAnalytics } from './components/MatchAnalytics.jsx';
 import { CricketHome } from './components/CricketHome.jsx';
+import { TournamentManager } from './components/TournamentManager.jsx';
 
 export default function App() {
   const [matches, setMatches] = useState([]);
@@ -419,6 +420,7 @@ export default function App() {
 
       {activePage === 'home' ? (
         <CricketHome matches={matches} onOpenMatch={openMatch} />
+        {user?.role === 'admin' && <TournamentManager onOpenMatch={openMatch} />}
       ) : (
       <main className="mx-auto max-w-6xl px-3 pt-3 sm:px-4 sm:pt-4">
         {/* Offline / Replay notices */}
