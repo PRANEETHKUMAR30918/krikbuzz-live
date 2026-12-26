@@ -106,6 +106,17 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
       },
       realtime: wsHub.getMetrics(),
       pubsub: { mode: pubsub.mode },
+      ai: {
+        provider: aiService.provider,
+        remoteEnabled: Boolean(aiService.hasRemoteLLM),
+        answerPolicy: 'LLM may normalize wording; match answers are computed from stored facts',
+        commentaryPolicy: 'delivery claims are validated before replacing deterministic fallback',
+      },
+      scaling: {
+        multiInstanceReady: false,
+        persistence: 'sqlite',
+        reason: 'PostgreSQL shared persistence and distributed simulator leadership are not configured',
+      },
       simulator: {
         enabled: config.simulatorEnabled,
       },
