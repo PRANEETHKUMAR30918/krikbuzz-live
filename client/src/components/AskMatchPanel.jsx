@@ -46,6 +46,8 @@ export function AskMatchPanel({ onAskMatch }) {
           grounded: res.grounded,
           refused: res.refused,
           provider: res.provider,
+          normalizedQuestion: res.normalizedQuestion,
+          grounding: res.grounding,
         },
       ]);
     } catch (err) {
@@ -123,6 +125,14 @@ export function AskMatchPanel({ onAskMatch }) {
               <div className="mt-1 text-[10px] text-amber-300 font-semibold">
                 Refused — outside stored match data
               </div>
+            )}
+            {item.role === 'assistant' && item.normalizedQuestion && (
+              <div className="mt-2 border-t border-slate-700 pt-1.5 text-[10px] text-sky-300">
+                Understood as: {item.normalizedQuestion}
+              </div>
+            )}
+            {item.role === 'assistant' && item.grounding && (
+              <div className="mt-1 text-[10px] text-slate-500">{item.grounding}</div>
             )}
           </div>
         ))}
