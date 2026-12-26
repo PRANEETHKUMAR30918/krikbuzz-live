@@ -29,6 +29,7 @@ import { MatchTimeline } from './components/MatchTimeline.jsx';
 import { MatchAnalytics } from './components/MatchAnalytics.jsx';
 import { CricketHome } from './components/CricketHome.jsx';
 import { TournamentManager } from './components/TournamentManager.jsx';
+import { UpcomingFixtures } from './components/UpcomingFixtures.jsx';
 
 export default function App() {
   const [matches, setMatches] = useState([]);
@@ -426,6 +427,7 @@ export default function App() {
       {activePage === 'home' ? (
         <>
           <CricketHome matches={matches} onOpenMatch={openMatch} />
+          <UpcomingFixtures onOpenMatch={openMatch} />
           {user?.role === 'admin' && <TournamentManager onOpenMatch={openMatch} />}
         </>
       ) : (
