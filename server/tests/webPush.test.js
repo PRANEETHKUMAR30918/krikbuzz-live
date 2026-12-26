@@ -4,11 +4,16 @@ import crypto from 'node:crypto';
 import { createWebPushService, validatePushSubscription } from '../src/webPush.js';
 
 const bytes = (length) => Buffer.alloc(length, 7).toString('base64url');
+const publicKeyBytes = () => {
+  const key = crypto.createECDH('prime256v1');
+  key.generateKeys();
+  return key.getPublicKey().toString('base64url');
+};
 
 test('Web Push accepts an HTTPS subscription with correctly sized P-256 and auth keys', () => {
   assert.equal(validatePushSubscription({
     endpoint: 'https://fcm.googleapis.com/send/abc',
-    keys: { p256dh: bytes(65), auth: bytes(16) },
+    keys: { p256dh: publicKeyBytes(), auth: bytes(16) },
   }), true);
 });
 
@@ -20,23 +25,23 @@ test('Web Push allows supported browser push providers and blocks arbitrary HTTP
   ]) {
     assert.equal(validatePushSubscription({
       endpoint,
-      keys: { p256dh: bytes(65), auth: bytes(16) },
+      keys: { p256dh: publicKeyBytes(), auth: bytes(16) },
     }), true);
   }
   assert.equal(validatePushSubscription({
     endpoint: 'https://attacker.example.test/collect',
-    keys: { p256dh: bytes(65), auth: bytes(16) },
+    keys: { p256dh: publicKeyBytes(), auth: bytes(16) },
   }), false);
 });
 
 test('Web Push rejects insecure endpoints, malformed URLs and invalid key lengths', () => {
   assert.equal(validatePushSubscription({
     endpoint: 'http://fcm.googleapis.com/send/abc',
-    keys: { p256dh: bytes(65), auth: bytes(16) },
+    keys: { p256dh: publicKeyBytes(), auth: bytes(16) },
   }), false);
   assert.equal(validatePushSubscription({
     endpoint: 'not-a-url',
-    keys: { p256dh: bytes(65), auth: bytes(16) },
+    keys: { p256dh: publicKeyBytes(), auth: bytes(16) },
   }), false);
   assert.equal(validatePushSubscription({
     endpoint: 'https://fcm.googleapis.com/send/abc',
