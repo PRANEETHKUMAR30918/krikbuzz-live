@@ -25,10 +25,15 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
     config,
   });
 
-  const chatLimiter = createSlidingWindowLimiter({
-    max: config.chatRateLimitMax,
-    windowMs: config.chatRateLimitWindowMs,
-  });
+  // Redis implements this atomically across application instances; the in-memory
+  // adapter remains suitable for the documented single-instance development mode.
+  const chatLimiter = {
+    check: (key) => pubsub.checkRateLimit(key, {
+      max: config.chatRateLimitMax,
+      windowMs: config.chatRateLimitWindowMs,
+    }),
+    stop: () => {},
+  };
   // A per-process safety limit for expensive signup/login operations.
   const authLimiter = createSlidingWindowLimiter({
     max: config.authRateLimitMax,
@@ -346,24 +351,34 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
       return res.status(400).json({ error: 'Message cannot exceed 300 characters' });
     }
 
-    // AI moderation (blocks abuse with HTTP 422 before consuming valid chat rate-limit quota)
+    // Charge every chat attempt before moderation so abusive or repeated requests
+    // cannot bypass the quota or trigger unbounded paid moderation calls.
+    let rate;
+    try {
+      rate = await chatLimiter.check(`${match.id}:${req.user.id}`);
+    } catch (err) {
+      console.error('[Chat rate-limit error]', err.message);
+      return res.status(503).json({ error: 'Chat protection is temporarily unavailable. Please retry shortly.' });
+    }
+    if (!rate.allowed) {
+      res.set('Retry-After', String(rate.retryAfterSec));
+      return res.status(429).json({
+        error: `Rate limit exceeded: max ${config.chatRateLimitMax} messages per ${Math.round(config.chatRateLimitWindowMs / 1000)} seconds`,
+        retryAfterSec: rate.retryAfterSec,
+      });
+    }
+
+    // Run deterministic checks first, then remote AI moderation when configured.
     const mod = await moderateMessage(text, aiService);
+    if (mod.unavailable) {
+      return res.status(503).json({ error: mod.reason, category: mod.category, provider: mod.provider });
+    }
     if (!mod.allowed) {
       return res.status(422).json({
         error: mod.reason,
         flagged: true,
         category: mod.category,
         provider: mod.provider,
-      });
-    }
-
-    // Rate limit: 5 messages per 10 seconds per user per match
-    const rate = chatLimiter.check(`${match.id}:${req.user.id}`);
-    if (!rate.allowed) {
-      res.set('Retry-After', String(rate.retryAfterSec));
-      return res.status(429).json({
-        error: `Rate limit exceeded: max ${config.chatRateLimitMax} messages per ${Math.round(config.chatRateLimitWindowMs / 1000)} seconds`,
-        retryAfterSec: rate.retryAfterSec,
       });
     }
 
