@@ -88,12 +88,23 @@ function encryptPayload(subscription, payload) {
   return Buffer.concat([salt, recordSize, Buffer.from([asPublic.length]), asPublic, encrypted]);
 }
 
+function isTrustedPushHost(hostname) {
+  return hostname === 'fcm.googleapis.com' ||
+    hostname.endsWith('.fcm.googleapis.com') ||
+    hostname === 'push.services.mozilla.com' ||
+    hostname.endsWith('.push.services.mozilla.com') ||
+    hostname === 'web.push.apple.com' ||
+    hostname.endsWith('.push.apple.com') ||
+    hostname.endsWith('.notify.windows.com');
+}
+
 export function validatePushSubscription(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   try {
     const endpoint = new URL(value.endpoint);
     return typeof value.endpoint === 'string' && value.endpoint.length <= 2048 &&
       !endpoint.username && !endpoint.password && endpoint.protocol === 'https:' &&
+      isTrustedPushHost(endpoint.hostname) &&
       typeof value.keys?.p256dh === 'string' &&
       typeof value.keys?.auth === 'string' &&
       fromB64url(value.keys.p256dh).length === 65 &&
