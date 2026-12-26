@@ -315,6 +315,29 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     return res.json({ fixture });
   });
 
+  app.patch('/api/fixtures/:id/match', requireAuth, requireRole('admin'), (req, res) => {
+    const fixture = db.getFixture(req.params.id);
+    if (!fixture) return res.status(404).json({ error: 'Fixture not found' });
+
+    const matchId = req.body?.matchId;
+    if (matchId === null || matchId === '') {
+      return res.json({ fixture: db.linkFixtureMatch(req.params.id, null) });
+    }
+    if (typeof matchId !== 'string' || matchId.trim().length < 1 || matchId.length > 100) {
+      return res.status(400).json({ error: 'matchId must be a valid match identifier or null' });
+    }
+
+    const match = db.getMatch(matchId.trim());
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const fixtureTeams = [fixture.teamA.shortName, fixture.teamB.shortName].sort();
+    const matchTeams = [match.teamA.shortName, match.teamB.shortName].sort();
+    if (fixtureTeams[0] !== matchTeams[0] || fixtureTeams[1] !== matchTeams[1]) {
+      return res.status(409).json({ error: 'The selected match teams do not match this fixture' });
+    }
+
+    return res.json({ fixture: db.linkFixtureMatch(req.params.id, match.id) });
+  });
+
   // -------------------------------------------------------
   // Matches & Balls (M2)
   // -------------------------------------------------------
