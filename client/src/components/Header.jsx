@@ -11,6 +11,7 @@ export function Header({
   onLogout,
   notifSupported,
   notifEnabled,
+  notifPushEnabled,
   onToggleNotif,
 }) {
   const statusMeta = {
@@ -106,7 +107,7 @@ export function Header({
               type="button"
               onClick={onToggleNotif}
               aria-label={notifEnabled ? 'Disable wicket notifications' : 'Enable wicket notifications'}
-              title={notifEnabled ? 'Wicket alerts ON' : 'Enable wicket push alerts'}
+              title={notifEnabled ? (notifPushEnabled ? 'Background wicket push ON' : 'Foreground wicket alerts ON') : 'Enable wicket push alerts'}
               className={`rounded-lg border p-1.5 transition ${
                 notifEnabled
                   ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
