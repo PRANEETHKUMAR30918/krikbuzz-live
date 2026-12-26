@@ -65,6 +65,7 @@ export function OperationsPanel({ matchId }) {
             <span>Runtime {report.runtime.uptimeSeconds}s</span>
             <span>RSS {formatBytes(report.runtime.memory.rssBytes)}</span>
             <span>Pub/Sub {report.pubsub.mode}</span>
+            <span>AI {report.ai?.provider || 'unknown'} {report.ai?.remoteEnabled ? '· remote' : '· local'}</span>
             <span>Send errors {report.realtime.sendErrors}</span>
             <span>Replay errors {report.realtime.replayErrors}</span>
           </div>
@@ -84,6 +85,7 @@ export function OperationsPanel({ matchId }) {
           </span>
         </div>
       )}
+      {report && <p className="text-[10px] leading-relaxed text-amber-200/80">Horizontal scaling: {report.scaling?.multiInstanceReady ? 'ready' : 'not enabled'} — {report.scaling?.reason || 'single-instance configuration'}.</p>}
       <p className="text-[10px] leading-relaxed text-slate-500">Counters are process-local and reset on restart. Use load tests and external monitoring for deployment-level latency and availability claims.</p>
     </section>
   );
