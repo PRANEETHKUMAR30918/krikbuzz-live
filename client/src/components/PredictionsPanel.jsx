@@ -225,10 +225,17 @@ export function PredictionsPanel({
                     >
                       #{row.rank}
                     </span>
-                    <span className="truncate font-medium text-slate-100">
-                      {row.name}
-                      {isMe && <span className="ml-1 text-[10px] text-emerald-400">(you)</span>}
-                    </span>
+                    <div className="min-w-0">
+                      <span className="block truncate font-medium text-slate-100">
+                        {row.name}
+                        {isMe && <span className="ml-1 text-[10px] text-emerald-400">(you)</span>}
+                      </span>
+                      {row.badges?.length > 0 && (
+                        <span className="mt-0.5 block truncate text-[9px] text-amber-300/80" title={row.badges.join(' · ')}>
+                          {row.badges.join(' · ')}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="text-[10px] text-slate-500">
