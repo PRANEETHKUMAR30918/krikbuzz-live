@@ -1,0 +1,90 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Activity, RefreshCw, ShieldCheck } from 'lucide-react';
+import { api } from '../api.js';
+
+function formatBytes(value = 0) {
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function OperationsPanel({ matchId }) {
+  const [report, setReport] = useState(null);
+  const [integrity, setIntegrity] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [operations, sequence] = await Promise.all([
+        api.getOperations(),
+        api.getMatchIntegrity(matchId),
+      ]);
+      setReport(operations);
+      setIntegrity(sequence);
+    } catch (err) {
+      setError(err.message || 'Unable to load operations telemetry.');
+    } finally {
+      setLoading(false);
+    }
+  }, [matchId]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  return (
+    <section className="rounded-2xl border border-amber-500/25 bg-pitch-900 p-4 space-y-3" aria-label="Operations dashboard">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-bold text-white">
+          <Activity className="h-4 w-4 text-amber-300" aria-hidden="true" />
+          Operations & Reliability
+        </h2>
+        <button type="button" onClick={refresh} disabled={loading} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-semibold text-slate-300 disabled:opacity-50">
+          <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+          Refresh
+        </button>
+      </div>
+      {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
+      {report && (
+        <>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              ['Connected fans', report.realtime.connectedClients],
+              ['Ball events', report.realtime.ballBroadcasts],
+              ['Live deliveries', report.realtime.liveBallDeliveries],
+              ['Replay deliveries', report.realtime.replayedBallDeliveries],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-slate-800 bg-pitch-950/70 p-2.5">
+                <p className="text-[10px] text-slate-500">{label}</p>
+                <p className="mt-1 font-mono text-lg font-bold text-white">{Number(value || 0).toLocaleString()}</p>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-400">
+            <span>Runtime {report.runtime.uptimeSeconds}s</span>
+            <span>RSS {formatBytes(report.runtime.memory.rssBytes)}</span>
+            <span>Pub/Sub {report.pubsub.mode}</span>
+            <span>Send errors {report.realtime.sendErrors}</span>
+            <span>Replay errors {report.realtime.replayErrors}</span>
+          </div>
+        </>
+      )}
+      {integrity && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-pitch-950/70 p-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className={`h-4 w-4 ${integrity.healthy ? 'text-emerald-400' : 'text-rose-400'}`} aria-hidden="true" />
+            <div>
+              <p className="text-xs font-bold text-slate-200">Ball stream integrity</p>
+              <p className="text-[10px] text-slate-500">{integrity.storedBallCount} stored · last seq {integrity.lastSequence}</p>
+            </div>
+          </div>
+          <span className={`text-[10px] font-bold ${integrity.healthy ? 'text-emerald-400' : 'text-rose-400'}`}>
+            {integrity.healthy ? 'HEALTHY' : 'CHECK REQUIRED'}
+          </span>
+        </div>
+      )}
+      <p className="text-[10px] leading-relaxed text-slate-500">Counters are process-local and reset on restart. Use load tests and external monitoring for deployment-level latency and availability claims.</p>
+    </section>
+  );
+}
