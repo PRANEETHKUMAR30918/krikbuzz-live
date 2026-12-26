@@ -252,6 +252,38 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
     return res.json({ balls });
   });
 
+  app.get('/api/matches/:id/moments', (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const cycleBalls = db.getCycleBalls(match.id, match.cycle);
+    const moments = cycleBalls
+      .filter((ball) => ball.isWicket || ball.batterRuns === 4 || ball.batterRuns === 6 || ball.totalRuns >= 4)
+      .map((ball) => {
+        const headline = ball.isWicket
+          ? `WICKET: ${ball.dismissedBatter || ball.batter} dismissed by ${ball.bowler}`
+          : ball.batterRuns === 6
+            ? `SIX: ${ball.batter} off ${ball.bowler}`
+            : ball.batterRuns === 4
+              ? `FOUR: ${ball.batter} off ${ball.bowler}`
+              : `${ball.totalRuns} runs: ${ball.batter} off ${ball.bowler}`;
+        return {
+          id: ball.id,
+          seq: ball.seq,
+          innings: ball.innings,
+          over: ball.over,
+          ballInOver: ball.ballInOver,
+          headline,
+          commentary: ball.commentary,
+          runs: ball.totalRuns,
+          isWicket: ball.isWicket,
+          shareText: `${match.title} · Innings ${ball.innings}, Over ${ball.over}, Ball ${ball.ballInOver}: ${headline}. ${ball.commentary}`,
+        };
+      })
+      .sort((a, b) => Number(b.isWicket) - Number(a.isWicket) || b.runs - a.runs || b.seq - a.seq)
+      .slice(0, 8);
+    return res.json({ matchId: match.id, cycle: match.cycle, moments });
+  });
+
   // Deterministic, transparent match intelligence (not a calibrated prediction).
   app.get('/api/matches/:id/intelligence', (req, res) => {
     const match = db.getMatch(req.params.id);
