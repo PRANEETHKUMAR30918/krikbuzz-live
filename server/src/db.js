@@ -159,6 +159,20 @@ export function createDatabase(config) {
 
     CREATE INDEX IF NOT EXISTS idx_snapshots_match_cycle_seq
       ON match_snapshots(match_id, cycle, seq);
+
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      match_id TEXT NOT NULL,
+      endpoint TEXT NOT NULL UNIQUE,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_push_subscriptions_match
+      ON push_subscriptions(match_id);
   `);
 
   function seed() {
@@ -852,6 +866,37 @@ export function createDatabase(config) {
         highlights: JSON.parse(r.highlights_json),
         createdAt: r.created_at,
       }));
+    },
+
+    savePushSubscription({ userId, matchId, endpoint, p256dh, auth }) {
+      const now = new Date().toISOString();
+      db.prepare(
+        `INSERT INTO push_subscriptions (id, user_id, match_id, endpoint, p256dh, auth, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(endpoint) DO UPDATE SET
+           user_id = excluded.user_id,
+           match_id = excluded.match_id,
+           p256dh = excluded.p256dh,
+           auth = excluded.auth,
+           created_at = excluded.created_at`
+      ).run(`push-${crypto.randomUUID()}`, userId, matchId, endpoint, p256dh, auth, now);
+      return { userId, matchId, endpoint, createdAt: now };
+    },
+
+    getPushSubscriptions(matchId) {
+      return db.prepare(
+        'SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE match_id = ?'
+      ).all(matchId).map((row) => ({
+        endpoint: row.endpoint,
+        keys: { p256dh: row.p256dh, auth: row.auth },
+      }));
+    },
+
+    deletePushSubscription(endpoint, userId = null) {
+      if (userId) {
+        return db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?').run(endpoint, userId).changes > 0;
+      }
+      return db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(endpoint).changes > 0;
     },
 
     close() {
