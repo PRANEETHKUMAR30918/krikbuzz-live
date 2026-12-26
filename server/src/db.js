@@ -44,6 +44,34 @@ export function createDatabase(config) {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS tournaments (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      format TEXT NOT NULL,
+      season TEXT NOT NULL DEFAULT '',
+      organizer TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'upcoming' CHECK(status IN ('upcoming', 'ongoing', 'completed')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS fixtures (
+      id TEXT PRIMARY KEY,
+      tournament_id TEXT NOT NULL,
+      team_a_json TEXT NOT NULL,
+      team_b_json TEXT NOT NULL,
+      venue TEXT NOT NULL DEFAULT '',
+      scheduled_at TEXT,
+      status TEXT NOT NULL DEFAULT 'scheduled' CHECK(status IN ('scheduled', 'live', 'completed', 'abandoned')),
+      match_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE,
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE SET NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_fixtures_tournament_schedule
+      ON fixtures(tournament_id, scheduled_at);
+
     CREATE TABLE IF NOT EXISTS balls (
       id TEXT PRIMARY KEY,
       match_id TEXT NOT NULL,
@@ -466,6 +494,64 @@ export function createDatabase(config) {
         );
       }
       return this.getMatch(id);
+    },
+
+    // Tournament and fixture administration.
+    listTournaments() {
+      return db.prepare('SELECT * FROM tournaments ORDER BY created_at DESC').all();
+    },
+
+    getTournament(id) {
+      return db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id) || null;
+    },
+
+    createTournament({ name, format, season = '', organizer = '' }) {
+      const id = `tournament-${crypto.randomUUID()}`;
+      const now = new Date().toISOString();
+      db.prepare(
+        'INSERT INTO tournaments (id, name, format, season, organizer, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      ).run(id, name, format, season, organizer, 'upcoming', now, now);
+      return this.getTournament(id);
+    },
+
+    updateTournamentStatus(id, status) {
+      db.prepare('UPDATE tournaments SET status = ?, updated_at = ? WHERE id = ?')
+        .run(status, new Date().toISOString(), id);
+      return this.getTournament(id);
+    },
+
+    listFixtures(tournamentId) {
+      return db.prepare(
+        'SELECT * FROM fixtures WHERE tournament_id = ? ORDER BY scheduled_at IS NULL, scheduled_at ASC, created_at ASC'
+      ).all(tournamentId).map((row) => ({
+        id: row.id,
+        tournamentId: row.tournament_id,
+        teamA: JSON.parse(row.team_a_json),
+        teamB: JSON.parse(row.team_b_json),
+        venue: row.venue,
+        scheduledAt: row.scheduled_at,
+        status: row.status,
+        matchId: row.match_id,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      }));
+    },
+
+    createFixture({ tournamentId, teamA, teamB, venue = '', scheduledAt = null }) {
+      const id = `fixture-${crypto.randomUUID()}`;
+      const now = new Date().toISOString();
+      db.prepare(
+        'INSERT INTO fixtures (id, tournament_id, team_a_json, team_b_json, venue, scheduled_at, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      ).run(id, tournamentId, JSON.stringify(teamA), JSON.stringify(teamB), venue, scheduledAt, 'scheduled', now, now);
+      return this.listFixtures(tournamentId).find((fixture) => fixture.id === id) || null;
+    },
+
+    updateFixtureStatus(id, status) {
+      const now = new Date().toISOString();
+      db.prepare('UPDATE fixtures SET status = ?, updated_at = ? WHERE id = ?').run(status, now, id);
+      const row = db.prepare('SELECT * FROM fixtures WHERE id = ?').get(id);
+      if (!row) return null;
+      return this.listFixtures(row.tournament_id).find((fixture) => fixture.id === id) || null;
     },
 
     // Ball event-stream integrity: sequence continuity and database health.
