@@ -145,10 +145,45 @@ test('tournaments: public discovery and admin-only tournament and fixture manage
   assert.equal(fixture.status, 201);
   assert.equal(fixture.data.fixture.status, 'scheduled');
 
+  const fanLinkDenied = await req(`/api/fixtures/${fixture.data.fixture.id}/match`, {
+    method: 'PATCH',
+    token: fan.data.token,
+    body: { matchId: 'demo' },
+  });
+  assert.equal(fanLinkDenied.status, 403);
+
+  const availableMatches = await req('/api/matches');
+  const fixtureCodes = ['AUS', 'IND'];
+  const matchingMatch = availableMatches.data.matches.find((item) =>
+    [item.teamA.shortName, item.teamB.shortName].sort().join('|') === fixtureCodes.join('|')
+  );
+  assert.ok(matchingMatch, 'a matching India vs Australia match should be available');
+
+  const mismatchedMatch = availableMatches.data.matches.find((item) =>
+    [item.teamA.shortName, item.teamB.shortName].sort().join('|') !== fixtureCodes.join('|')
+  );
+  if (mismatchedMatch) {
+    const mismatch = await req(`/api/fixtures/${fixture.data.fixture.id}/match`, {
+      method: 'PATCH',
+      token: admin.data.token,
+      body: { matchId: mismatchedMatch.id },
+    });
+    assert.equal(mismatch.status, 409);
+  }
+
+  const linked = await req(`/api/fixtures/${fixture.data.fixture.id}/match`, {
+    method: 'PATCH',
+    token: admin.data.token,
+    body: { matchId: matchingMatch.id },
+  });
+  assert.equal(linked.status, 200);
+  assert.equal(linked.data.fixture.matchId, matchingMatch.id);
+
   const fixtures = await req(`/api/tournaments/${tournamentId}/fixtures`);
   assert.equal(fixtures.status, 200);
   assert.equal(fixtures.data.fixtures.length, 1);
   assert.equal(fixtures.data.fixtures[0].teamB.shortName, 'AUS');
+  assert.equal(fixtures.data.fixtures[0].matchId, matchingMatch.id);
 
   const updatedFixture = await req(`/api/fixtures/${fixture.data.fixture.id}/status`, {
     method: 'PATCH',
