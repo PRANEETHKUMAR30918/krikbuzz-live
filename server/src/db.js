@@ -424,6 +424,18 @@ export function createDatabase(config) {
       db.prepare(
         'UPDATE matches SET cycle = cycle + 1, status = \'live\', updated_at = ? WHERE id = ?'
       ).run(now, id);
+      const row = db.prepare('SELECT * FROM matches WHERE id = ?').get(id);
+      if (row) {
+        const teamA = JSON.parse(row.team_a_json);
+        const teamB = JSON.parse(row.team_b_json);
+        db.prepare(
+          'INSERT INTO fan_polls (id, match_id, cycle, question, options_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        ).run(
+          `poll-${row.id}-${row.cycle}`, row.id, row.cycle,
+          'Who will win this match?', JSON.stringify([teamA.shortName, teamB.shortName]),
+          'active', now
+        );
+      }
       return this.getMatch(id);
     },
 
@@ -628,8 +640,8 @@ export function createDatabase(config) {
     // Fan polls
     getActivePoll(matchId, userId = null) {
       const row = db.prepare(
-        "SELECT * FROM fan_polls WHERE match_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1"
-      ).get(matchId);
+        "SELECT * FROM fan_polls WHERE match_id = ? AND cycle = (SELECT cycle FROM matches WHERE id = ?) AND status = 'active' ORDER BY created_at DESC LIMIT 1"
+      ).get(matchId, matchId);
       if (!row) return null;
       const options = JSON.parse(row.options_json);
       const counts = db.prepare(
