@@ -13,6 +13,11 @@ export function createWsHub({ server, db, pubsub }) {
   });
   // matchId -> Set<ClientState>
   const rooms = new Map();
+  const metrics = {
+    startedAt: Date.now(), broadcasts: 0, ballBroadcasts: 0,
+    liveBallDeliveries: 0, replayedBallDeliveries: 0,
+    framesSent: 0, bytesSent: 0, replayErrors: 0, sendErrors: 0,
+  };
 
   function getRoom(matchId) {
     if (!rooms.has(matchId)) {
@@ -22,8 +27,15 @@ export function createWsHub({ server, db, pubsub }) {
   }
 
   function safeSend(ws, dataString) {
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(dataString);
+    if (ws.readyState !== WebSocket.OPEN) return false;
+    try {
+      ws.send(dataString, (error) => { if (error) metrics.sendErrors += 1; });
+      metrics.framesSent += 1;
+      metrics.bytesSent += Buffer.byteLength(dataString);
+      return true;
+    } catch {
+      metrics.sendErrors += 1;
+      return false;
     }
   }
 
@@ -38,6 +50,7 @@ export function createWsHub({ server, db, pubsub }) {
         return; // Deduplicate strictly
       }
       client.lastSentSeq = seq;
+      metrics.liveBallDeliveries += 1;
     }
 
     safeSend(client.ws, event._serialized || JSON.stringify(event));
@@ -49,6 +62,8 @@ export function createWsHub({ server, db, pubsub }) {
     if (!room || room.size === 0) return;
 
     // Pre-serialize ONCE per broadcast for ultra-low latency across 50-1000+ sockets
+    metrics.broadcasts += 1;
+    if (event.type === 'ball') metrics.ballBroadcasts += 1;
     const serialized = JSON.stringify(event);
     const wrapped = { ...event, _serialized: serialized };
 
@@ -179,6 +194,7 @@ export function createWsHub({ server, db, pubsub }) {
               })
             );
             client.lastSentSeq = ball.seq;
+            metrics.replayedBallDeliveries += 1;
             cursor = ball.seq;
           }
 
@@ -221,6 +237,7 @@ export function createWsHub({ server, db, pubsub }) {
       client.liveBuffer = [];
       client.replaying = false;
     } catch (err) {
+      metrics.replayErrors += 1;
       console.error('[WS Replay Error]', err.message);
       client.replaying = false;
     }
@@ -256,6 +273,18 @@ export function createWsHub({ server, db, pubsub }) {
     return total;
   }
 
+  function getMetrics() {
+    const connectionsByMatch = {};
+    for (const [matchId, room] of rooms) connectionsByMatch[matchId] = room.size;
+    return {
+      ...metrics,
+      uptimeSeconds: Math.floor((Date.now() - metrics.startedAt) / 1000),
+      connectedClients: getConnectedCount(),
+      activeMatches: rooms.size,
+      connectionsByMatch,
+    };
+  }
+
   async function close() {
     clearInterval(heartbeat);
     const unsub = await unsubscribePromise;
@@ -272,5 +301,5 @@ export function createWsHub({ server, db, pubsub }) {
   // The caller must await readiness before accepting traffic, especially when
   // Redis subscription setup is asynchronous. Otherwise the first live events
   // can be published before this instance has joined the channel.
-  return { broadcast, getConnectedCount, close, ready: unsubscribePromise };
+  return { broadcast, getConnectedCount, getMetrics, close, ready: unsubscribePromise };
 }
