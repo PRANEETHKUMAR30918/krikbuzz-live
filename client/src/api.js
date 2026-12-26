@@ -84,6 +84,7 @@ export const api = {
   getMatch: (id) => request(`/api/matches/${encodeURIComponent(id)}`),
   getIntelligence: (id) => request(`/api/matches/${encodeURIComponent(id)}/intelligence`),
   getMoments: (id) => request(`/api/matches/${encodeURIComponent(id)}/moments`),
+  getAnalytics: (id) => request(`/api/matches/${encodeURIComponent(id)}/analytics`),
   getSnapshots: (id) => request(`/api/matches/${encodeURIComponent(id)}/snapshots`),
   getMatchBootstrap: (id) => request(`/api/matches/${encodeURIComponent(id)}/bootstrap`),
   getBallsSince: (id, since = 0) => {
