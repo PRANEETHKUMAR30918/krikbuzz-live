@@ -8,6 +8,20 @@ export async function createPubSub(config) {
   localEmitter.setMaxListeners(100);
   const instanceId = `inst-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
   const localRateBuckets = new Map();
+  const localLeases = new Map();
+  function acquireLocalLease(name, owner, ttlMs) {
+    const current = localLeases.get(name);
+    const now = Date.now();
+    if (current && current.expiresAt > now && current.owner !== owner) return false;
+    localLeases.set(name, { owner, expiresAt: now + ttlMs });
+    return true;
+  }
+  function releaseLocalLease(name, owner) {
+    const current = localLeases.get(name);
+    if (!current || current.owner !== owner) return false;
+    localLeases.delete(name);
+    return true;
+  }
   function localRateCheck(key, max, windowMs, now = Date.now()) {
     const active = (localRateBuckets.get(key) || []).filter((stamp) => stamp > now - windowMs);
     if (active.length >= max) {
@@ -26,6 +40,27 @@ export async function createPubSub(config) {
       instanceId,
       async checkRateLimit(key, { max, windowMs }) {
         return localRateCheck(key, max, windowMs);
+      },
+      async acquireLease(name, owner, ttlMs) {
+        const key = `krikbuzz:lease:${name}`;
+        const script = `
+          local current = redis.call('GET', KEYS[1])
+          if current == ARGV[1] then
+            redis.call('PEXPIRE', KEYS[1], ARGV[2])
+            return 1
+          end
+          if not current then
+            local result = redis.call('SET', KEYS[1], ARGV[1], 'NX', 'PX', ARGV[2])
+            if result then return 1 end
+          end
+          return 0
+        `;
+        return Number(await pub.eval(script, { keys: [key], arguments: [owner, String(ttlMs)] })) === 1;
+      },
+      async releaseLease(name, owner) {
+        const key = `krikbuzz:lease:${name}`;
+        const script = "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end";
+        return Number(await pub.eval(script, { keys: [key], arguments: [owner] })) === 1;
       },
       async publish(channel, payload) {
         localEmitter.emit(channel, payload);
