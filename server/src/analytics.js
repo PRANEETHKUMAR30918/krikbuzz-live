@@ -58,7 +58,7 @@ export function buildMatchAnalytics(balls = []) {
     }
     [ball.batter, ball.nonStriker].filter(Boolean).forEach((name) => stand.batterNames.add(name));
     stand.runs += totalRuns;
-    stand.balls += 1;
+    if (ball.isLegal) stand.balls += 1;
     stand.endSeq = Number(ball.seq);
     if (ball.isWicket) {
       stand.wickets += 1;
