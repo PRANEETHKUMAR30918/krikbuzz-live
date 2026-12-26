@@ -138,7 +138,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       },
       realtime: wsHub.getMetrics(),
       pubsub: { mode: pubsub.mode },
-      push: { enabled: Boolean(pushService?.enabled) },
+      push: { enabled: Boolean(pushService?.enabled), metrics: pushService?.getMetrics?.() || null },
       ai: {
         provider: aiService.provider,
         remoteEnabled: Boolean(aiService.hasRemoteLLM),
