@@ -17,6 +17,7 @@ import {
 } from './predictions.js';
 import { moderateMessage } from './moderation.js';
 import { createSlidingWindowLimiter } from './ratelimit.js';
+import { calculateChaseProbability, buildWhatIfScenarios } from './intelligence.js';
 
 export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
   const app = express();
@@ -243,6 +244,23 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
       if (page.length < pageSize) break;
     }
     return res.json({ balls });
+  });
+
+  // Deterministic, transparent match intelligence (not a calibrated prediction).
+  app.get('/api/matches/:id/intelligence', (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const cycleBalls = db.getCycleBalls(match.id, match.cycle);
+    const state = computeMatchState(match, cycleBalls);
+    const probability = calculateChaseProbability(match, state);
+    return res.json({
+      matchId: match.id,
+      cycle: match.cycle,
+      generatedAt: new Date().toISOString(),
+      probability,
+      whatIf: buildWhatIfScenarios(match, state),
+      disclaimer: 'Heuristic estimate based on this match scorecard only. Not statistically calibrated and not betting advice.',
+    });
   });
 
   app.get('/api/matches/:id/innings-summaries', (req, res) => {
