@@ -466,7 +466,7 @@ export default function App() {
                   aria-controls="right-tab-panel"
                   aria-selected={rightTab === 'predict'}
                   tabIndex={rightTab === 'predict' ? 0 : -1}
-                  onClick={() => setRightTab('predict')
+                  onClick={() => setRightTab('predict')}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
                     rightTab === 'predict'
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
@@ -484,7 +484,7 @@ export default function App() {
                   aria-controls="right-tab-panel"
                   aria-selected={rightTab === 'chat'}
                   tabIndex={rightTab === 'chat' ? 0 : -1}
-                  onClick={() => setRightTab('chat')
+                  onClick={() => setRightTab('chat')}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
                     rightTab === 'chat'
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
@@ -502,7 +502,7 @@ export default function App() {
                   aria-controls="right-tab-panel"
                   aria-selected={rightTab === 'ask'}
                   tabIndex={rightTab === 'ask' ? 0 : -1}
-                  onClick={() => setRightTab('ask')
+                  onClick={() => setRightTab('ask')}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
                     rightTab === 'ask'
                       ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
