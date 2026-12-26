@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import WebSocket from 'ws';
 import { startServer } from '../src/index.js';
+import { createWsHub } from '../src/wsHub.js';
 
 let ctx;
 
@@ -497,6 +499,119 @@ test('bootstrap returns complete active-cycle history and replays deliveries aft
     'the initial WebSocket connection must replay a ball committed after bootstrap'
   );
   socket.ws.close();
+});
+
+
+test('contract: two WebSocket hubs fan out events through the shared pub/sub adapter', async () => {
+  const secondServer = http.createServer();
+  const secondHub = createWsHub({
+    server: secondServer,
+    db: ctx.db,
+    pubsub: ctx.pubsub,
+  });
+
+  await secondHub.ready;
+  await new Promise((resolve) => secondServer.listen(0, '127.0.0.1', resolve));
+  const address = secondServer.address();
+  const socket = new WebSocket(`ws://127.0.0.1:${address.port}/ws?matchId=demo`);
+  const received = [];
+  socket.on('message', (raw) => {
+    try {
+      received.push(JSON.parse(raw.toString()));
+    } catch {
+      // Ignore malformed test frames.
+    }
+  });
+
+  try {
+    await new Promise((resolve, reject) => {
+      socket.once('open', resolve);
+      socket.once('error', reject);
+    });
+    await ctx.wsHub.broadcast({
+      type: 'cross_instance_probe',
+      matchId: 'demo',
+      probeId: 'g1-two-hub-fanout',
+    });
+
+    const deadline = Date.now() + 1500;
+    while (
+      !received.some((event) => event.type === 'cross_instance_probe') &&
+      Date.now() < deadline
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    assert.ok(
+      received.some((event) =>
+        event.type === 'cross_instance_probe' &&
+        event.probeId === 'g1-two-hub-fanout'
+      ),
+      'an event published by one hub must reach sockets connected to the other hub'
+    );
+  } finally {
+    socket.close();
+    await secondHub.close();
+    await new Promise((resolve) => secondServer.close(resolve));
+  }
+});
+
+test('contract: completed innings persist a summary with exactly three highlights', async () => {
+  const summaryCtx = await startServer({
+    port: 0,
+    dbPath: ':memory:',
+    demoOvers: 1,
+    simulatorEnabled: false,
+    redisUrl: '',
+    geminiApiKey: '',
+    groqApiKey: '',
+    openrouterApiKey: '',
+    openaiApiKey: '',
+  });
+
+  try {
+    const loginResponse = await fetch(`${summaryCtx.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: summaryCtx.config.adminEmail,
+        password: summaryCtx.config.adminPassword,
+      }),
+    });
+    const login = await loginResponse.json();
+    assert.equal(loginResponse.status, 200);
+
+    for (let i = 0; i < 6; i++) {
+      const response = await fetch(`${summaryCtx.baseUrl}/api/matches/demo/simulate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${login.token}`,
+        },
+        body: JSON.stringify({ runs: i % 2 === 0 ? 1 : 2 }),
+      });
+      assert.equal(response.status, 201);
+    }
+
+    let summary = null;
+    for (let attempt = 0; attempt < 50 && !summary; attempt++) {
+      const response = await fetch(`${summaryCtx.baseUrl}/api/matches/demo`);
+      const payload = await response.json();
+      summary = payload.match?.inningsSummaries?.find(
+        (item) => item.cycle === 1 && item.innings === 1
+      );
+      if (!summary) await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+
+    assert.ok(summary, 'an innings summary should be persisted after the innings ends');
+    assert.equal(summary.highlights.length, 3);
+    assert.ok(summary.highlights.every((highlight) =>
+      typeof highlight === 'string' && highlight.trim().length > 0
+    ));
+    assert.ok(summary.summary.length > 0);
+  } finally {
+    await summaryCtx.close();
+  }
 });
 
 test('contract: authentication endpoints enforce an IP-based retry window', async () => {
