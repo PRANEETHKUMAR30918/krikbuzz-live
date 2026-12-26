@@ -1,5 +1,5 @@
 // Krikbuzz Live Service Worker — offline scorecard shell & stale-while-revalidate caching.
-const CACHE_NAME = 'krikbuzz-live-v2';
+const CACHE_NAME = 'krikbuzz-live-v3';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -18,6 +18,41 @@ self.addEventListener('activate', (event) => {
     )
   );
   self.clients.claim();
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: event.data?.text?.() || 'A wicket has fallen.' };
+  }
+  const title = typeof payload.title === 'string' ? payload.title : 'Krikbuzz Live';
+  const options = {
+    body: typeof payload.body === 'string' ? payload.body : 'A new match event is available.',
+    icon: '/icon.svg',
+    badge: '/icon.svg',
+    tag: typeof payload.tag === 'string' ? payload.tag : 'krikbuzz-match-event',
+    data: { url: typeof payload.url === 'string' ? payload.url : '/' },
+    renotify: false,
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || '/', self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      const existing = clients.find((client) => new URL(client.url).origin === self.location.origin);
+      if (existing) {
+        existing.navigate(target.href);
+        return existing.focus();
+      }
+      return self.clients.openWindow(target.href);
+    })
+  );
 });
 
 self.addEventListener('fetch', (event) => {
