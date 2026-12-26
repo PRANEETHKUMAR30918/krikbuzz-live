@@ -22,16 +22,18 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 ### Additional capabilities
 
 - AI-generated innings summaries with three highlights (with deterministic fallback).
-- Browser wicket notifications where supported and enabled.
+- **Wicket alerts:** foreground browser notifications plus optional authenticated background Web Push using VAPID and encrypted `aes128gcm` payloads. Background push requires HTTPS and server-side VAPID keys.
 - Offline PWA shell and cached match/ball data.
-- Voice input for Ask the Match where the browser supports the Web Speech API.
+- Voice input for Ask the Match (English/Hindi where browser speech recognition supports them) and spoken answers through browser speech synthesis.
+- **Full-feed match analytics:** server-derived Manhattan, worm, partnership, run-rate progression, scoring distribution, boundary and extras aggregates. Analytics are not truncated to the last 120 client-side feed entries.
+- **AI transparency:** admin telemetry reports remote requests/failures, validated commentary, deterministic fallbacks, grounded refusals and aggregate latency.
 - Optional Redis Pub/Sub adapter for cross-process event fan-out (not a substitute for shared persistence).
 - **Match intelligence:** transparent deterministic chase-probability heuristic and next-over what-if scenarios, explicitly labelled uncalibrated.
 - **Fan polls:** persistent match polls with one vote per authenticated account and live WebSocket result updates.
 - **Fan achievements:** leaderboard badges for active participation, exact predictions, consistency and first place.
 - **Shareable moments:** boundary and wicket highlights derived from recorded deliveries, with native share / clipboard support.
 - **Over checkpoints:** immutable score snapshots are persisted at completed-over and innings boundaries for timeline hydration.
-- **Operations dashboard:** admin-only process, WebSocket delivery, replay and error counters plus ball-sequence/database integrity checks.
+- **Operations dashboard:** admin-only process, WebSocket delivery, replay and error counters, AI quality/latency aggregates, push configuration status and ball-sequence/database integrity checks.
 
 **Scaling note:** Redis Pub/Sub alone does not make SQLite a shared multi-instance database, elect a single simulator, or distribute chat rate limits. G1 should not be described as production-ready horizontal scaling until persistence is migrated to a shared database such as PostgreSQL and distributed coordination/rate limiting is added. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -81,7 +83,7 @@ These credentials are for local development only. Change them before any public 
 | Admin | `admin@krikbuzz.live` | `admin123` |
 | Fan | `fan@krikbuzz.live` | `fan123` |
 
-Copy `.env.example` to `.env` to override credentials and configure provider keys. In production, the server validates the effective configuration: a unique 32+ character `JWT_SECRET`, valid admin/fan emails, distinct passwords of at least 12 characters, and exact non-wildcard HTTP(S) `CORS_ORIGIN` values. Do not commit `.env` or API keys.
+Copy `.env.example` to `.env` to override credentials and configure provider keys. For background wicket push, generate a VAPID pair with `node server/scripts/generate-vapid-keys.js` and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and a `VAPID_SUBJECT` (a mailto or HTTPS contact). Keep the private key secret. Push subscriptions are tied to the signed-in user and selected match. The app must be served over HTTPS for browser push. In production, the server validates the effective configuration: a unique 32+ character `JWT_SECRET`, valid admin/fan emails, distinct passwords of at least 12 characters, and exact non-wildcard HTTP(S) `CORS_ORIGIN` values. Do not commit `.env` or API keys.
 
 ## Container deployment
 
@@ -116,7 +118,7 @@ npm test
 npm run build
 ```
 
-The contract suite includes auth/role checks, prediction scoring and locking, chat moderation/rate limits, poll voting rules, operations/integrity access control, Ask the Match grounding, 50-client WebSocket fan-out and reconnect replay. Unit tests cover match-intelligence heuristics and what-if calculations. A test being present is not proof it passed in a particular environment; use the GitHub Actions run for the current commit as the verification record.
+The contract suite includes auth/role checks, prediction scoring and locking, chat moderation/rate limits, poll voting rules, operations/integrity access control, Ask the Match grounding, Web Push route security, 50-client WebSocket fan-out and reconnect replay. Unit tests cover match-intelligence heuristics, what-if calculations, delivery-derived analytics and push-subscription validation. A test being present is not proof it passed in a particular environment; use the GitHub Actions run for the current commit as the verification record.
 
 ## API contract
 
@@ -134,6 +136,10 @@ The contract suite includes auth/role checks, prediction scoring and locking, ch
 | GET | `/api/matches/:id/poll` | Current-cycle fan poll and vote totals |
 | POST | `/api/matches/:id/poll/vote` | Vote with `{ optionIndex }` (one vote per account) |
 | GET | `/api/matches/:id/moments` | Shareable boundaries and wicket moments |
+| GET | `/api/matches/:id/analytics` | Full-cycle delivery-derived charts and scoring aggregates |
+| GET | `/api/push/public-key` | Public VAPID key and background-push availability |
+| POST | `/api/push/subscribe` | Authenticated match-scoped browser push subscription |
+| DELETE | `/api/push/subscribe` | Remove the authenticated browser push subscription |
 | GET | `/api/matches/:id/snapshots` | Persisted over-boundary score snapshots |
 | GET | `/api/admin/operations` | Admin-only runtime and WebSocket telemetry |
 | GET | `/api/admin/matches/:id/integrity` | Admin-only database and ball-sequence integrity report |
