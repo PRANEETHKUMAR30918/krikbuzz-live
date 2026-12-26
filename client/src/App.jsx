@@ -29,6 +29,7 @@ import { MatchTimeline } from './components/MatchTimeline.jsx';
 import { MatchAnalytics } from './components/MatchAnalytics.jsx';
 import { CricketHome } from './components/CricketHome.jsx';
 import { TournamentManager } from './components/TournamentManager.jsx';
+import { TournamentSchedule } from './components/TournamentSchedule.jsx';
 import { UpcomingFixtures } from './components/UpcomingFixtures.jsx';
 import { FloatingLiveScore } from './components/FloatingLiveScore.jsx';
 import { PlayerComparison } from './components/PlayerComparison.jsx';
@@ -430,6 +431,7 @@ export default function App() {
         <>
           <CricketHome matches={matches} onOpenMatch={openMatch} />
           <UpcomingFixtures onOpenMatch={openMatch} />
+          <TournamentSchedule onOpenMatch={openMatch} />
           {user?.role === 'admin' && <TournamentManager onOpenMatch={openMatch} />}
           <FloatingLiveScore matches={matches} onOpenMatch={openMatch} />
         </>
