@@ -23,7 +23,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 
 - **Cricket discovery homepage:** searchable match cards, live/upcoming/results filters, locally persisted followed matches, responsive Home/Match Centre navigation, public upcoming-fixture cards, and a floating live-score shortcut.
 - **Team and player directories:** discover teams and listed squad members from available match metadata, follow teams/players locally, filter to followed profiles, and open relevant match context. These directories do not fabricate career statistics or tournament records.
-- **Tournament and fixture administration:** administrators can create competitions, publish team-versus-team fixtures with venue and scheduled time, and update tournament/fixture lifecycle status. Public visitors can browse published schedules. Fixtures remain schedule records until explicitly connected to a separately managed match; no live score is invented for an unlinked fixture.
+- **Tournament and fixture administration:** administrators can create competitions, publish team-versus-team fixtures with venue and scheduled time, and update tournament/fixture lifecycle status, and link each fixture to an existing match centre after team-pair validation. Linked fixtures open the associated live match; unlinked fixtures remain schedule-only records with no fabricated score.
 
 - AI-generated innings summaries with three highlights (with deterministic fallback).
 - **Wicket alerts:** foreground browser notifications plus optional authenticated background Web Push using VAPID and encrypted `aes128gcm` payloads. Background push requires HTTPS and server-side VAPID keys.
@@ -140,6 +140,7 @@ The contract suite includes auth/role checks, prediction scoring and locking, ch
 | GET | `/api/tournaments/:id/fixtures` | List tournament fixtures |
 | POST | `/api/tournaments/:id/fixtures` | Admin-only fixture scheduling |
 | PATCH | `/api/fixtures/:id/status` | Admin-only fixture lifecycle update |
+| PATCH | `/api/fixtures/:id/match` | Admin-only link/unlink to an existing match centre; team pair must match |
 | GET | `/api/matches` | List matches |
 | GET | `/api/matches/:id/balls?since=<seq>` | Read deliveries after a sequence |
 | WS | `/ws?matchId=<id>&since=<seq>` | Snapshot, ordered replay and live events |
