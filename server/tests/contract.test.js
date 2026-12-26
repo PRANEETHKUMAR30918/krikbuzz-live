@@ -518,13 +518,16 @@ test('realtime: 50 concurrent WebSocket clients receive every ball within 1s + r
   });
 
   let maxLatencyMs = 0;
+  const latencySamples = [];
   for (const c of clients) {
     const ballFrame = c.messages.find(
       (m) => m.msg.type === 'ball' && m.msg.seq === targetSeq
     );
     assert.ok(ballFrame, 'Client missed live ball broadcast');
     const latency = ballFrame.at - startTs;
+    latencySamples.push(latency);
     if (latency > maxLatencyMs) maxLatencyMs = latency;
+    assert.equal(c.messages.filter((m) => m.msg.type === 'ball' && m.msg.seq === targetSeq).length, 1, 'Client must not receive a duplicate live delivery');
     assert.ok(latency < 1000, `Latency ${latency}ms exceeded 1000ms`);
   }
 
@@ -551,7 +554,10 @@ test('realtime: 50 concurrent WebSocket clients receive every ball within 1s + r
   assert.deepEqual(replayedBalls, missedSeqs, 'Reconnected client must receive exact missed balls in order');
   reconnected.ws.close();
 
-  console.log(`   [Perf] 50-client WS fan-out max latency: ${maxLatencyMs}ms`);
+  latencySamples.sort((a, b) => a - b);
+  const p50 = latencySamples[Math.floor((latencySamples.length - 1) * 0.50)];
+  const p95 = latencySamples[Math.floor((latencySamples.length - 1) * 0.95)];
+  console.log(`   [Perf] 50-client WS fan-out latency: p50=${p50}ms p95=${p95}ms max=${maxLatencyMs}ms`);
 });
 
 
