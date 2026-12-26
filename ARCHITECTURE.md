@@ -24,7 +24,7 @@ The browser uses the same-origin API and WebSocket endpoints in production. Vite
 - `server/src/db.js`: SQLite schema, seed data and persistence operations.
 - `server/src/cricket.js`: scorecard and match-state calculations from recorded deliveries.
 - `server/src/simulator.js`: demo and admin-triggered delivery generation, score settlement and AI commentary orchestration.
-- `server/src/wsHub.js`: WebSocket room membership, snapshot, replay, live event fan-out and heartbeat.
+- `server/src/wsHub.js`: WebSocket room membership, snapshot, replay, live event fan-out, heartbeat and delivery telemetry.
 - `server/src/pubsub.js`: in-process EventEmitter by default, Redis Pub/Sub when `REDIS_URL` is configured; production startup fails closed if an explicitly configured Redis service is unavailable.
 - `server/src/ai.js`: provider adapters, deterministic fallback answers, commentary, innings summary and numeric grounding checks.
 - `server/src/auth.js`: scrypt password hashing, JWT signing/verification and role resolution.
@@ -48,6 +48,10 @@ The scorecard is derived from stored ball records. Legal-ball count, not raw del
 A WebSocket client connects to `/ws?matchId=<id>`. On reconnect it includes `since=<lastSeq>`. The server adds the socket to its room in replaying mode before reading history. Live ball events are buffered while persisted history is replayed in ascending sequence order. The buffer is then sorted and deduplicated against the last replayed sequence before the socket enters live mode.
 
 The sequence is monotonically increasing per match and is not reset when a new cycle begins. The cycle field scopes scorecards and predictions. REST replay uses `GET /api/matches/:id/balls?since=<seq>`.
+
+## Operations telemetry
+
+The admin-only `GET /api/admin/operations` endpoint exposes process uptime and memory usage, pub/sub mode, simulator configuration, active WebSocket connections by match, event broadcast counts, live/replayed ball-delivery counts, sent frame/byte totals, and replay/send errors. It requires an authenticated admin token; public health checks remain intentionally minimal. Counters are process-local and reset on restart, so they are operational diagnostics rather than durable analytics or an SLA report.
 
 ## AI trust boundaries
 
