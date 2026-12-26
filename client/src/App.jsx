@@ -365,6 +365,7 @@ export default function App() {
         onLogout={handleLogout}
         notifSupported={notif.supported}
         notifEnabled={notif.enabled}
+        notifPushEnabled={notif.pushEnabled}
         onToggleNotif={notif.toggle}
       />
 
