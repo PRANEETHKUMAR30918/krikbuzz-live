@@ -476,11 +476,26 @@ export function validateInningsSummary(summary, highlights, teamName, scorecard)
 
 export function createAIService(config) {
   const hasRemoteLLM = config.aiProvider !== 'grounded-local';
+  const metrics = {
+    remoteRequests: 0,
+    remoteFailures: 0,
+    commentaryRequests: 0,
+    commentaryValidated: 0,
+    commentaryFallbacks: 0,
+    askRequests: 0,
+    askRefusals: 0,
+    askNormalized: 0,
+    askLocalFallbacks: 0,
+    totalRemoteLatencyMs: 0,
+    lastRemoteLatencyMs: 0,
+  };
 
   async function callLLM({ systemPrompt, userPrompt, temperature = 0.2, maxTokens = 220 }) {
     if (!hasRemoteLLM) return null;
 
     const { signal, clear } = createTimeoutSignal(config.llmTimeoutMs);
+    const startedAt = Date.now();
+    metrics.remoteRequests += 1;
     try {
       if (config.aiProvider === 'gemini') {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${config.geminiModel}:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`;
@@ -541,14 +556,24 @@ export function createAIService(config) {
       if (!resp.ok) throw new Error(`${config.aiProvider} HTTP ${resp.status}`);
       const data = await resp.json();
       return data?.choices?.[0]?.message?.content?.trim() || null;
+    } catch (error) {
+      metrics.remoteFailures += 1;
+      throw error;
     } finally {
+      const elapsed = Date.now() - startedAt;
+      metrics.totalRemoteLatencyMs += elapsed;
+      metrics.lastRemoteLatencyMs = elapsed;
       clear();
     }
   }
 
   async function generateCommentary(ball, scorecard) {
+    metrics.commentaryRequests += 1;
     const fallback = generateRuleCommentary(ball, scorecard);
-    if (!hasRemoteLLM) return { commentary: fallback, aiGenerated: false };
+    if (!hasRemoteLLM) {
+      metrics.commentaryFallbacks += 1;
+      return { commentary: fallback, aiGenerated: false };
+    }
 
     const ballData = {
       over: `${ball.over - 1}.${Math.min(6, ball.ballInOver)}`,
@@ -583,16 +608,18 @@ export function createAIService(config) {
         if (clean.length > 0 && clean.length <= 240 && words.length <= 24 &&
             sentenceCount <= 1 && !/[{}\[\]\n]/.test(clean) &&
             unsupportedNumbers.length === 0 && validation.valid) {
+          metrics.commentaryValidated += 1;
           return { commentary: clean, aiGenerated: true, validation: 'grounded' };
         }
       }
     } catch {
       // Never block or break live feed on LLM errors
     }
+    metrics.commentaryFallbacks += 1;
     return { commentary: fallback, aiGenerated: false };
   }
 
-  async function askMatch(question, facts) {
+  async function askMatchInternal(question, facts) {
     const local = answerQuestionGrounded(question, facts);
     // Never send explicitly out-of-scope requests to a model, even for normalization.
     if (!local.refused || !hasRemoteLLM || OUT_OF_SCOPE_PATTERNS.some((rx) => rx.test(question))) {
@@ -616,6 +643,27 @@ export function createAIService(config) {
       return { ...resolved, provider: 'llm-normalized-grounded', normalizedQuestion: normalized,
         grounding: 'The model normalized wording only; the answer was calculated from stored match facts.' };
     } catch { return { ...local, provider: 'grounded-local' }; }
+  }
+
+  async function askMatch(question, facts) {
+    metrics.askRequests += 1;
+    const result = await askMatchInternal(question, facts);
+    if (result.refused) metrics.askRefusals += 1;
+    if (result.provider === 'llm-normalized-grounded') metrics.askNormalized += 1;
+    if (result.provider === 'grounded-local' && hasRemoteLLM) metrics.askLocalFallbacks += 1;
+    return result;
+  }
+
+  function getMetrics() {
+    return {
+      ...metrics,
+      averageRemoteLatencyMs: metrics.remoteRequests
+        ? Math.round(metrics.totalRemoteLatencyMs / metrics.remoteRequests)
+        : 0,
+      commentaryFallbackRate: metrics.commentaryRequests
+        ? Number((metrics.commentaryFallbacks / metrics.commentaryRequests).toFixed(3))
+        : 0,
+    };
   }
 
   async function generateInningsSummary(teamName, scorecard, maxOvers) {
@@ -691,5 +739,6 @@ export function createAIService(config) {
     askMatch,
     generateInningsSummary,
     checkModeration,
+    getMetrics,
   };
 }
