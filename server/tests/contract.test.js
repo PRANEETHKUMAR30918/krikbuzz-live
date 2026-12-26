@@ -144,6 +144,22 @@ test('security: Web Push subscription routes require authentication and safe con
   assert.equal(notConfigured.status, 503);
 });
 
+test('analytics: API returns full active-cycle aggregates from persisted deliveries', async () => {
+  const result = await req('/api/matches/demo/analytics');
+  assert.equal(result.status, 200);
+  assert.equal(result.data.matchId, 'demo');
+  assert.equal(result.data.analytics.source, 'stored-ball-by-ball');
+  assert.equal(typeof result.data.analytics.deliveryCount, 'number');
+  assert.ok(Array.isArray(result.data.analytics.overs));
+  assert.ok(Array.isArray(result.data.analytics.worm));
+  assert.ok(Array.isArray(result.data.analytics.partnerships));
+  assert.equal(typeof result.data.analytics.scoringDistribution.dot, 'number');
+  assert.equal(typeof result.data.analytics.boundaries.fours, 'number');
+
+  const missing = await req('/api/matches/not-a-match/analytics');
+  assert.equal(missing.status, 404);
+});
+
 test('security: match integrity report is admin-only and validates sequence continuity', async () => {
   const fan = await req('/api/auth/signup', {
     method: 'POST',
