@@ -173,6 +173,22 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
     return res.json({ match: hydrateMatch(match) });
   });
 
+  // Bootstrap returns the active-cycle feed and its replay cursor together.
+  // The client reconnects from this cursor to receive deliveries committed
+  // after the bootstrap response without missing the initial-load window.
+  app.get('/api/matches/:id/bootstrap', (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+
+    const balls = db.getCycleBalls(match.id, match.cycle);
+    return res.json({
+      match: hydrateMatch(match),
+      cycle: match.cycle,
+      lastSeq: match.lastSeq,
+      balls,
+    });
+  });
+
   app.get('/api/matches/:id/balls', (req, res) => {
     const match = db.getMatch(req.params.id);
     if (!match) return res.status(404).json({ error: 'Match not found' });
