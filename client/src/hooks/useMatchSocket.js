@@ -13,6 +13,7 @@ export function useMatchSocket({
   onCommentaryUpdate,
   onChat,
   onLeaderboard,
+  onPoll,
   onInningsSummary,
   onCycleReset,
   onStatus,
@@ -28,6 +29,7 @@ export function useMatchSocket({
     onCommentaryUpdate,
     onChat,
     onLeaderboard,
+    onPoll,
     onInningsSummary,
     onCycleReset,
     onStatus,
@@ -110,6 +112,8 @@ export function useMatchSocket({
           callbacksRef.current.onChat?.(msg.message);
         } else if (msg.type === 'leaderboard') {
           callbacksRef.current.onLeaderboard?.(msg.leaderboard, msg.settled);
+        } else if (msg.type === 'poll_update') {
+          callbacksRef.current.onPoll?.(msg.poll);
         } else if (msg.type === 'innings_summary') {
           callbacksRef.current.onInningsSummary?.(msg.inningsSummary);
         } else if (msg.type === 'cycle_reset') {
