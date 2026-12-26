@@ -23,7 +23,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 
 - **Cricket discovery homepage:** searchable match cards, live/upcoming/results filters, locally persisted followed matches, responsive Home/Match Centre navigation, public upcoming-fixture cards, and a floating live-score shortcut.
 - **Team and player directories:** discover teams and listed squad members from available match metadata, follow teams/players locally, filter to followed profiles, and open relevant match context. These directories do not fabricate career statistics or tournament records.
-- **Tournament and fixture administration:** administrators can create competitions, publish team-versus-team fixtures with venue and scheduled time, and update tournament/fixture lifecycle status, and link each fixture to an existing match centre after team-pair validation. Linked fixtures open the associated live match; unlinked fixtures remain schedule-only records with no fabricated score.
+- **Tournament and fixture administration:** administrators can create competitions, publish team-versus-team fixtures with venue and scheduled time, and update tournament/fixture lifecycle status, and link each fixture to an existing match centre after team-pair validation, and browse published tournament schedules on the public homepage. Linked fixtures open the associated live match; unlinked fixtures remain schedule-only records with no fabricated score.
 
 - AI-generated innings summaries with three highlights (with deterministic fallback).
 - **Wicket alerts:** foreground browser notifications plus optional authenticated background Web Push using VAPID and encrypted `aes128gcm` payloads. Background push requires HTTPS and server-side VAPID keys.
@@ -31,6 +31,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - Voice input for Ask the Match (English/Hindi where browser speech recognition supports them) and spoken answers through browser speech synthesis.
 - **Match-day sound effects:** optional, locally generated boundary and wicket tones with an accessible on/off control; audio never blocks scoring or WebSocket updates.
 - **Full-feed match analytics:** server-derived Manhattan, worm, partnership, run-rate progression, scoring distribution, boundary and extras aggregates. Analytics are not truncated to the last 120 client-side feed entries.
+- **Player comparison:** compare batting and bowling figures side by side, with repeat appearances aggregated and strike rate/economy recalculated from the match scorecard. It is explicitly match-scoped, not a career-statistics feed.
 - **AI transparency:** admin telemetry reports remote requests/failures, validated commentary, deterministic fallbacks, grounded refusals and aggregate latency.
 - **Redis coordination:** cross-instance WebSocket fan-out, atomic chat/authentication rate limits, and a renewable simulator leader lease. Shared database persistence is still required for safe multi-instance deployment.
 - **Redis coordination:** cross-instance WebSocket fan-out, atomic chat/authentication rate limits, and a renewable simulator leader lease. Shared database persistence is still required for safe multi-instance deployment.
@@ -135,6 +136,7 @@ The contract suite includes auth/role checks, prediction scoring and locking, ch
 | POST | `/api/auth/signup` | Signup with `{ email, password, name }` |
 | POST | `/api/auth/login` | Login with `{ email, password }` |
 | GET | `/api/tournaments` | List public tournaments |
+| GET | `/api/tournaments/:id/fixtures` | Public tournament fixture schedule |
 | POST | `/api/tournaments` | Admin-only tournament creation |
 | PATCH | `/api/tournaments/:id/status` | Admin-only tournament lifecycle update |
 | GET | `/api/tournaments/:id/fixtures` | List tournament fixtures |
