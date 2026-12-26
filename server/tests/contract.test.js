@@ -179,9 +179,27 @@ test('tournaments: public discovery and admin-only tournament and fixture manage
   assert.equal(linked.status, 200);
   assert.equal(linked.data.fixture.matchId, matchingMatch.id);
 
+  const duplicateFixture = await req(`/api/tournaments/${tournamentId}/fixtures`, {
+    method: 'POST',
+    token: admin.data.token,
+    body: {
+      teamA: { name: 'India', shortName: 'IND' },
+      teamB: { name: 'Australia', shortName: 'AUS' },
+      venue: 'Second Ground',
+    },
+  });
+  assert.equal(duplicateFixture.status, 201);
+  const duplicateLink = await req(`/api/fixtures/${duplicateFixture.data.fixture.id}/match`, {
+    method: 'PATCH',
+    token: admin.data.token,
+    body: { matchId: matchingMatch.id },
+  });
+  assert.equal(duplicateLink.status, 409);
+  assert.match(duplicateLink.data.error, /already linked to another fixture/);
+
   const fixtures = await req(`/api/tournaments/${tournamentId}/fixtures`);
   assert.equal(fixtures.status, 200);
-  assert.equal(fixtures.data.fixtures.length, 1);
+  assert.equal(fixtures.data.fixtures.length, 2);
   assert.equal(fixtures.data.fixtures[0].teamB.shortName, 'AUS');
   assert.equal(fixtures.data.fixtures[0].matchId, matchingMatch.id);
 
