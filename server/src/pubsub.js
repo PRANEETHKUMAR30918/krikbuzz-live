@@ -7,11 +7,26 @@ export async function createPubSub(config) {
   const localEmitter = new EventEmitter();
   localEmitter.setMaxListeners(100);
   const instanceId = `inst-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+  const localRateBuckets = new Map();
+  function localRateCheck(key, max, windowMs, now = Date.now()) {
+    const active = (localRateBuckets.get(key) || []).filter((stamp) => stamp > now - windowMs);
+    if (active.length >= max) {
+      const retryAfterMs = Math.max(250, active[0] + windowMs - now);
+      localRateBuckets.set(key, active);
+      return { allowed: false, remaining: 0, limit: max, resetMs: retryAfterMs, retryAfterSec: Math.ceil(retryAfterMs / 1000) };
+    }
+    active.push(now);
+    localRateBuckets.set(key, active);
+    return { allowed: true, remaining: Math.max(0, max - active.length), limit: max, resetMs: windowMs, retryAfterSec: 0 };
+  }
 
   if (!config.redisUrl) {
     return {
       mode: 'memory',
       instanceId,
+      async checkRateLimit(key, { max, windowMs }) {
+        return localRateCheck(key, max, windowMs);
+      },
       async publish(channel, payload) {
         localEmitter.emit(channel, payload);
       },
@@ -40,6 +55,30 @@ export async function createPubSub(config) {
     return {
       mode: 'redis',
       instanceId,
+      async checkRateLimit(key, { max, windowMs }) {
+        const now = Date.now();
+        const redisKey = `krikbuzz:ratelimit:chat:${key}`;
+        const script = `
+          redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1] - ARGV[2])
+          local count = redis.call('ZCARD', KEYS[1])
+          if count >= tonumber(ARGV[3]) then
+            local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
+            local retry = math.max(250, tonumber(oldest[2]) + tonumber(ARGV[2]) - tonumber(ARGV[1]))
+            return {0, retry, count}
+          end
+          redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4])
+          redis.call('PEXPIRE', KEYS[1], ARGV[2])
+          return {1, 0, count + 1}
+        `;
+        const result = await pub.eval(script, {
+          keys: [redisKey],
+          arguments: [String(now), String(windowMs), String(max), `${now}:${process.pid}:${Math.random()}`],
+        });
+        const allowed = Number(result[0]) === 1;
+        const retryAfterMs = Number(result[1]) || 0;
+        const count = Number(result[2]) || 0;
+        return { allowed, remaining: Math.max(0, max - count), limit: max, resetMs: allowed ? windowMs : retryAfterMs, retryAfterSec: Math.ceil(retryAfterMs / 1000) };
+      },
       async publish(channel, payload) {
         await pub.publish(channel, JSON.stringify(payload));
       },
