@@ -104,6 +104,9 @@ export async function createPubSub(config) {
     return {
       mode: 'memory',
       instanceId,
+      async checkRateLimit(key, { max, windowMs }) {
+        return localRateCheck(key, max, windowMs);
+      },
       async publish(channel, payload) {
         localEmitter.emit(channel, payload);
       },
