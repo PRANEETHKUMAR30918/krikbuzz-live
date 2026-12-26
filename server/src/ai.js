@@ -440,6 +440,28 @@ export function buildInningsSummaryLocal(teamName, scorecard, maxOvers) {
   return { scoreLine, summary, highlights };
 }
 
+
+export function validateCommentaryCandidate(candidate, ball, scorecard) {
+  const text = String(candidate || '').replace(/\s+/g, ' ').trim();
+  if (!text || text.length > 240 || text.split(/\s+/).length > 24) return { valid: false, reason: 'length' };
+  const allowed = new Set(extractNumbers(JSON.stringify({ over: ball.over, ballInOver: ball.ballInOver, batterRuns: ball.batterRuns, extras: ball.extras, totalRuns: ball.totalRuns, score: scorecard.runs, wickets: scorecard.wickets, legalBalls: scorecard.legalBalls })));
+  const unsupported = extractNumbers(text).filter((n) => !allowed.has(n));
+  if (unsupported.length) return { valid: false, reason: 'unsupported-number', unsupported };
+  const involved = [ball.batter, ball.bowler, ball.dismissedBatter].filter(Boolean).map((v) => v.toLowerCase());
+  const roster = [...(scorecard.batting || []), ...(scorecard.bowling || [])].map((p) => p.name).filter(Boolean);
+  const unrelated = roster.filter((name) => !involved.includes(name.toLowerCase()) && text.toLowerCase().includes(name.toLowerCase()));
+  if (unrelated.length) return { valid: false, reason: 'unrelated-player', unrelated };
+  const lower = text.toLowerCase();
+  const wicketClaim = /\b(wicket|out|dismissed|caught|bowled|lbw|run[- ]out|stumped)\b/.test(lower);
+  if (Boolean(ball.isWicket) !== wicketClaim) return { valid: false, reason: 'wicket-claim-mismatch' };
+  if (/\b(six|sixer)\b/.test(lower) && Number(ball.batterRuns) !== 6) return { valid: false, reason: 'false-six-claim' };
+  if (/\b(four|boundary)\b/.test(lower) && ![4,6].includes(Number(ball.batterRuns))) return { valid: false, reason: 'false-boundary-claim' };
+  return { valid: true };
+}
+function sameNumericReferences(a, b) {
+  return JSON.stringify(extractNumbers(a).sort((x,y)=>x-y)) === JSON.stringify(extractNumbers(b).sort((x,y)=>x-y));
+}
+
 export function createAIService(config) {
   const hasRemoteLLM = config.aiProvider !== 'grounded-local';
 
@@ -545,15 +567,11 @@ export function createAIService(config) {
         const sentenceCount = (clean.match(/[.!?](?:\s|$)/g) || []).length;
         const supportedNumbers = new Set(extractNumbers(JSON.stringify(ballData)));
         const unsupportedNumbers = extractNumbers(clean).filter((number) => !supportedNumbers.has(number));
-        if (
-          clean.length > 0 &&
-          clean.length <= 240 &&
-          words.length <= 20 &&
-          sentenceCount === 1 &&
-          !/[{}\[\]\n]/.test(clean) &&
-          unsupportedNumbers.length === 0
-        ) {
-          return { commentary: clean, aiGenerated: true };
+        const validation = validateCommentaryCandidate(clean, ball, scorecard);
+        if (clean.length > 0 && clean.length <= 240 && words.length <= 24 &&
+            sentenceCount <= 1 && !/[{}\[\]\n]/.test(clean) &&
+            unsupportedNumbers.length === 0 && validation.valid) {
+          return { commentary: clean, aiGenerated: true, validation: 'grounded' };
         }
       }
     } catch {
@@ -564,14 +582,25 @@ export function createAIService(config) {
 
   async function askMatch(question, facts) {
     const local = answerQuestionGrounded(question, facts);
-
-    // The deterministic resolver is the trust boundary: it either returns a
-    // fact-backed answer or an explicit refusal. Never send refused/unknown
-    // questions to a generative model, and never let a model reinterpret facts.
-    return {
-      ...local,
-      provider: 'grounded-local',
-    };
+    if (!local.refused || !hasRemoteLLM) return { ...local, provider: 'grounded-local' };
+    try {
+      const players = [...facts.innings1.batting, ...facts.innings1.bowling, ...facts.innings2.batting, ...facts.innings2.bowling].map((p)=>p.name).filter(Boolean);
+      const raw = await callLLM({
+        systemPrompt: 'Normalize this cricket question into plain English for a strict statistics parser. Return JSON only: {"normalizedQuestion":"..."}. Preserve intent, player/team names, innings, over and every number exactly. Never answer. If ambiguous return an empty string.',
+        userPrompt: JSON.stringify({ question, knownPlayers: players, teams: [facts.innings1.shortName, facts.innings2.shortName] }),
+        temperature: 0, maxTokens: 100,
+      });
+      const cleaned = raw ? raw.replace(/^\`\`\`json\s*/i, '').replace(/\`\`\`$/i, '').trim() : '';
+      const normalized = JSON.parse(cleaned || '{}').normalizedQuestion;
+      if (typeof normalized !== 'string' || !normalized.trim() || normalized.length > 300 ||
+          !sameNumericReferences(question, normalized) || OUT_OF_SCOPE_PATTERNS.some((rx)=>rx.test(question))) return { ...local, provider: 'grounded-local' };
+      const originalLower = question.toLowerCase(), normalizedLower = normalized.toLowerCase();
+      if (players.some((name)=>normalizedLower.includes(name.toLowerCase()) && !originalLower.includes(name.toLowerCase()))) return { ...local, provider: 'grounded-local' };
+      const resolved = answerQuestionGrounded(normalized, facts);
+      if (resolved.refused) return { ...local, provider: 'grounded-local' };
+      return { ...resolved, provider: 'llm-normalized-grounded', normalizedQuestion: normalized,
+        grounding: 'The model normalized wording only; the answer was calculated from stored match facts.' };
+    } catch { return { ...local, provider: 'grounded-local' }; }
   }
 
   async function generateInningsSummary(teamName, scorecard, maxOvers) {
