@@ -81,8 +81,9 @@ export async function moderateMessage(text, aiService = null) {
   }
 
   if (aiService?.hasRemoteLLM) {
+    let llmResult;
     try {
-      const llmResult = await aiService.checkModeration(text);
+      llmResult = await aiService.checkModeration(text);
       if (llmResult && llmResult.allowed === false) {
         return {
           allowed: false,
