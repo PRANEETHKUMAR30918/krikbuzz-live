@@ -185,6 +185,13 @@ test('tournaments: public discovery and admin-only tournament and fixture manage
   assert.equal(fixtures.data.fixtures[0].teamB.shortName, 'AUS');
   assert.equal(fixtures.data.fixtures[0].matchId, matchingMatch.id);
 
+  const initialStandings = await req(`/api/tournaments/${tournamentId}/standings`);
+  assert.equal(initialStandings.status, 200);
+  assert.equal(initialStandings.data.standings.length, 2);
+  assert.ok(initialStandings.data.standings.every((row) => row.matchesPlayed === 0 && row.points === 0));
+  assert.equal(initialStandings.data.pointsSystem.win, 2);
+  assert.match(initialStandings.data.note, /Net run rate is not calculated/);
+
   const updatedFixture = await req(`/api/fixtures/${fixture.data.fixture.id}/status`, {
     method: 'PATCH',
     token: admin.data.token,
