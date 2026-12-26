@@ -16,7 +16,6 @@ import {
   getNextPredictableOver,
 } from './predictions.js';
 import { moderateMessage } from './moderation.js';
-import { createSlidingWindowLimiter } from './ratelimit.js';
 import { calculateChaseProbability, buildWhatIfScenarios } from './intelligence.js';
 import { buildMatchAnalytics } from './analytics.js';
 import { validatePushSubscription } from './webPush.js';
@@ -37,11 +36,15 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     }),
     stop: () => {},
   };
-  // A per-process safety limit for expensive signup/login operations.
-  const authLimiter = createSlidingWindowLimiter({
-    max: config.authRateLimitMax,
-    windowMs: config.authRateLimitWindowMs,
-  });
+  // Redis-backed in production so authentication limits apply across app instances.
+  const authLimiter = {
+    check: (key) => pubsub.checkRateLimit(key, {
+      max: config.authRateLimitMax,
+      windowMs: config.authRateLimitWindowMs,
+      namespace: 'auth',
+    }),
+    stop: () => {},
+  };
 
   function enforceAuthRateLimit(req, res) {
     const key = req.ip || req.socket.remoteAddress || 'unknown';
