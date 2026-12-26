@@ -434,6 +434,10 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     if (fixtureTeams[0] !== matchTeams[0] || fixtureTeams[1] !== matchTeams[1]) {
       return res.status(409).json({ error: 'The selected match teams do not match this fixture' });
     }
+    const existingLink = db.getFixtureByMatchId(match.id);
+    if (existingLink && existingLink.id !== fixture.id) {
+      return res.status(409).json({ error: 'This match centre is already linked to another fixture' });
+    }
 
     return res.json({ fixture: db.linkFixtureMatch(req.params.id, match.id) });
   });
