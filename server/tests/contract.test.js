@@ -184,6 +184,30 @@ test('fan poll: new match cycle receives a fresh poll', () => {
   assert.notEqual(after.id, before.id);
 });
 
+test('match snapshots: over-boundary checkpoints persist and are readable', async () => {
+  const match = ctx.db.getMatch('rcb-mi');
+  const state = {
+    innings: 1,
+    target: null,
+    resultText: null,
+    battingTeam: match.teamA,
+    bowlingTeam: match.teamB,
+    innings1: { runs: 42, wickets: 1, overs: '5.0' },
+    innings2: { runs: 0, wickets: 0, overs: '0.0' },
+  };
+  ctx.db.saveMatchSnapshot({
+    matchId: 'rcb-mi',
+    cycle: match.cycle,
+    seq: 1,
+    innings: 1,
+    state,
+  });
+  const result = await req('/api/matches/rcb-mi/snapshots');
+  assert.equal(result.status, 200);
+  assert.equal(result.data.snapshots.length, 1);
+  assert.equal(result.data.snapshots[0].snapshot.innings1.runs, 42);
+});
+
 test('contract: auth rejects oversized or malformed signup and login input', async () => {
   const cases = [
     { email: 'not-an-email', password: 'password123', name: 'Valid Name' },
