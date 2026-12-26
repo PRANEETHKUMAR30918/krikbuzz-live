@@ -549,7 +549,7 @@ export function createAIService(config) {
           clean.length > 0 &&
           clean.length <= 240 &&
           words.length <= 20 &&
-          sentenceCount <= 1 &&
+          sentenceCount === 1 &&
           !/[{}\[\]\n]/.test(clean) &&
           unsupportedNumbers.length === 0
         ) {
