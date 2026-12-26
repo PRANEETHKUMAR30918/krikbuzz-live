@@ -1,40 +1,4 @@
-import React, { useMemo } from 'react';
-
-function buildOverData(balls = []) {
-  const ordered = [...balls].sort((a, b) => Number(a.seq) - Number(b.seq));
-  const byOver = new Map();
-  let cumulative = 0;
-  const worm = [];
-  const partnerships = [];
-  let stand = null;
-  for (const ball of ordered) {
-    const innings = Number(ball.innings || 1);
-    const over = Number(ball.over || 1);
-    if (!stand || stand.innings !== innings) {
-      if (stand && stand.balls > 0) partnerships.push({ ...stand, batterNames: [...stand.batterNames] });
-      stand = { innings, batterNames: new Set(), runs: 0, balls: 0, wickets: 0 };
-    }
-    if (ball.batter) stand.batterNames.add(ball.batter);
-    if (ball.nonStriker) stand.batterNames.add(ball.nonStriker);
-    stand.runs += Number(ball.totalRuns || 0);
-    if (ball.isLegal) stand.balls += 1;
-    if (ball.isWicket) stand.wickets += 1;
-    const key = `${innings}-${over}`;
-    const row = byOver.get(key) || { innings, over, runs: 0, wickets: 0, legal: 0 };
-    row.runs += Number(ball.totalRuns || 0);
-    row.wickets += ball.isWicket ? 1 : 0;
-    row.legal += ball.isLegal ? 1 : 0;
-    byOver.set(key, row);
-    cumulative += Number(ball.totalRuns || 0);
-    worm.push({ seq: Number(ball.seq), innings, score: cumulative });
-    if (ball.isWicket) {
-      if (stand && stand.balls > 0) partnerships.push({ ...stand, batterNames: [...stand.batterNames] });
-      stand = { innings, batterNames: new Set(), runs: 0, balls: 0, wickets: 0 };
-    }
-  }
-  if (stand && stand.balls > 0) partnerships.push({ ...stand, batterNames: [...stand.batterNames] });
-  return { overs: [...byOver.values()].sort((a, b) => a.innings - b.innings || a.over - b.over), worm, partnerships };
-}
+import React from 'react';
 
 function ChartFrame({ title, description, children }) {
   return (
@@ -48,13 +12,10 @@ function ChartFrame({ title, description, children }) {
   );
 }
 
-function ManhattanChart({ data }) {
+function ManhattanChart({ data = [] }) {
   if (!data.length) return <p className="py-8 text-center text-xs text-slate-500">Ball data will appear as the match progresses.</p>;
   const max = Math.max(6, ...data.map((d) => d.runs));
-  const width = 620;
-  const height = 190;
-  const left = 28;
-  const bottom = 28;
+  const width = 620, height = 190, left = 28, bottom = 28;
   const plotH = height - bottom - 12;
   const step = (width - left - 12) / data.length;
   const barW = Math.max(5, Math.min(22, step * 0.62));
@@ -67,7 +28,7 @@ function ManhattanChart({ data }) {
       {data.map((d, i) => {
         const x = left + i * step + (step - barW) / 2;
         const h = (d.runs / max) * plotH;
-        return <g key={`${d.innings}-${d.over}`}>
+        return <g key={d.key || `${d.innings}-${d.over}`}>
           <rect x={x} y={12 + plotH - h} width={barW} height={Math.max(1, h)} rx="3" fill={d.innings === 1 ? "#38bdf8" : "#34d399"} />
           {d.wickets > 0 && <circle cx={x + barW / 2} cy={Math.max(9, 8 + plotH - h)} r="4" fill="#fb7185" />}
           <text x={x + barW / 2} y={height - 9} textAnchor="middle" fill="#94a3b8" fontSize="9">{d.over}</text>
@@ -77,14 +38,10 @@ function ManhattanChart({ data }) {
   );
 }
 
-function WormChart({ data }) {
+function WormChart({ data = [] }) {
   if (data.length < 2) return <p className="py-8 text-center text-xs text-slate-500">The worm graph needs at least two recorded deliveries.</p>;
-  const width = 620;
-  const height = 190;
-  const left = 30;
-  const top = 12;
-  const plotW = width - left - 12;
-  const plotH = height - 38;
+  const width = 620, height = 190, left = 30, top = 12;
+  const plotW = width - left - 12, plotH = height - 38;
   const max = Math.max(1, ...data.map((d) => d.score));
   const points = data.map((d, i) => `${left + (i / Math.max(1, data.length - 1)) * plotW},${top + plotH - (d.score / max) * plotH}`).join(' ');
   return (
@@ -100,27 +57,78 @@ function WormChart({ data }) {
   );
 }
 
-export function MatchAnalytics({ balls = [], match }) {
-  const { overs, worm, partnerships } = useMemo(() => buildOverData(balls), [balls]);
+function RunRateChart({ data = [] }) {
+  if (!data.length) return <p className="py-6 text-center text-xs text-slate-500">Run-rate progression appears after the first over.</p>;
+  const width = 620, height = 160, left = 32, top = 12;
+  const plotW = width - left - 12, plotH = height - 34;
+  const max = Math.max(1, ...data.map((d) => d.runRate));
+  const points = data.map((d, i) => `${left + (i / Math.max(1, data.length - 1)) * plotW},${top + plotH - (d.runRate / max) * plotH}`).join(' ');
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Run rate progression by over" className="w-full">
+      <polyline points={points} fill="none" stroke="#fbbf24" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      {data.map((d, i) => <circle key={`${d.innings}-${d.over}`} cx={left + (i / Math.max(1, data.length - 1)) * plotW} cy={top + plotH - (d.runRate / max) * plotH} r="3" fill="#fbbf24" />)}
+      <text x={left} y={height - 7} fill="#94a3b8" fontSize="10">Over 1</text>
+      <text x={width - 8} y={height - 7} textAnchor="end" fill="#94a3b8" fontSize="10">Latest over</text>
+    </svg>
+  );
+}
+
+export function MatchAnalytics({ analytics, balls = [] }) {
+  const data = analytics || {};
+  const overs = data.overs || [];
+  const worm = data.worm || [];
+  const partnerships = data.partnerships || [];
+  const distribution = data.scoringDistribution || {};
+  const boundary = data.boundaries || {};
+  const distributionRows = [
+    ['Dot', distribution.dot || 0],
+    ['1 run', distribution.one || 0],
+    ['2 runs', distribution.two || 0],
+    ['3 runs', distribution.three || 0],
+    ['4 runs', distribution.four || 0],
+    ['5+ runs', distribution.fivePlus || 0],
+  ];
+  const maxDistribution = Math.max(1, ...distributionRows.map(([, count]) => count));
   return (
     <div className="space-y-3" aria-label="Match analytics">
       <div className="flex items-center justify-between gap-2">
-        <div><h2 className="text-sm font-black text-white">Match Analytics</h2><p className="text-[11px] text-slate-500">Delivery-derived scoring trends</p></div>
-        <span className="rounded-full border border-slate-700 px-2 py-1 text-[10px] text-slate-400">{balls.length} deliveries loaded</span>
+        <div><h2 className="text-sm font-black text-white">Match Analytics</h2><p className="text-[11px] text-slate-500">Full-cycle aggregates from stored deliveries</p></div>
+        <span className="rounded-full border border-slate-700 px-2 py-1 text-[10px] text-slate-400">{data.deliveryCount ?? balls.length} deliveries analysed</span>
       </div>
       <div className="grid grid-cols-1 gap-3">
         <ChartFrame title="Manhattan · Runs per over" description="Blue: first innings · Green: second innings · Pink markers: wickets">
           <ManhattanChart data={overs} />
         </ChartFrame>
-        <ChartFrame title="Worm · Cumulative score" description="Score progression in the currently loaded delivery sequence">
+        <ChartFrame title="Worm · Cumulative score" description="Delivery-by-delivery score progression across the active match cycle">
           <WormChart data={worm} />
         </ChartFrame>
+        <ChartFrame title="Run-rate progression" description="Cumulative runs per six legal deliveries, grouped by innings and over">
+          <RunRateChart data={data.runRateByOver || []} />
+        </ChartFrame>
       </div>
-      <ChartFrame title="Partnership analysis" description="Partnerships are derived from the loaded ball-by-ball sequence">
-        {partnerships.length ? (
-          <div className="space-y-2">{partnerships.map((p) => <div key={p.key} className="flex items-center justify-between gap-3 border-b border-slate-800 pb-2 text-xs"><span className="text-slate-300">Innings {p.innings} · {p.batterNames?.join(' & ') || 'Batting stand'}</span><strong className="text-emerald-300">{p.runs} runs · {p.balls} balls</strong></div>)}</div>
-        ) : <p className="text-xs text-slate-500">Partnership figures appear as the loaded delivery feed grows.</p>}
+      <ChartFrame title="Scoring distribution" description="Delivery outcomes grouped by total runs, including extras">
+        <div className="space-y-2">{distributionRows.map(([label, count]) => (
+          <div key={label} className="grid grid-cols-[64px_1fr_32px] items-center gap-2 text-[11px]">
+            <span className="text-slate-400">{label}</span>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-sky-400" style={{ width: `${(count / maxDistribution) * 100}%` }} /></div>
+            <strong className="text-right text-slate-200">{count}</strong>
+          </div>
+        ))}</div>
+        <div className="mt-3 grid grid-cols-4 gap-2 border-t border-slate-800 pt-3 text-center">
+          {[
+            ['Fours', boundary.fours || 0],
+            ['Sixes', boundary.sixes || 0],
+            ['Wickets', boundary.wickets || 0],
+            ['Extras', boundary.extras || 0],
+          ].map(([label, value]) => <div key={label}><p className="text-lg font-black text-white">{value}</p><p className="text-[10px] text-slate-500">{label}</p></div>)}
+        </div>
       </ChartFrame>
+      <ChartFrame title="Partnership analysis" description="Stands calculated from the complete innings delivery stream">
+        {partnerships.length ? (
+          <div className="space-y-2">{partnerships.map((p) => <div key={p.key} className="flex items-center justify-between gap-3 border-b border-slate-800 pb-2 text-xs"><span className="text-slate-300">Innings {p.innings} · {p.batterNames?.join(' & ') || 'Batting stand'}</span><strong className="text-emerald-300">{p.runs} runs · {p.balls} legal balls</strong></div>)}</div>
+        ) : <p className="text-xs text-slate-500">Partnership figures appear as deliveries are recorded.</p>}
+      </ChartFrame>
+      {!analytics && <p className="text-[10px] text-amber-300" role="status">Loading complete match analytics; recent-feed data is not presented as full-match data.</p>}
     </div>
   );
 }
