@@ -401,8 +401,8 @@ export default function App() {
                 onVote={handleVotePoll}
                 onOpenAuth={() => setAuthModalOpen(true)}
               />
-              <MatchMoments matchId={selectedMatchId} cycle={match?.cycle} />
-              <MatchTimeline matchId={selectedMatchId} cycle={match?.cycle} />
+              <MatchMoments matchId={selectedMatchId} cycle={match?.cycle} lastSeq={match?.lastSeq} />
+              <MatchTimeline matchId={selectedMatchId} cycle={match?.cycle} lastSeq={match?.lastSeq} />
               {user?.role === 'admin' && <OperationsPanel matchId={selectedMatchId} />}
 
               {inningsSummaries.length > 0 && (
