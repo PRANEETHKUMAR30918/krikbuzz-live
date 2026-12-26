@@ -1,4 +1,5 @@
 import React from 'react';
+import { PlayerComparison } from './PlayerComparison.jsx';
 
 function ChartFrame({ title, description, children }) {
   return (
@@ -85,7 +86,7 @@ function RunRateChart({ data = [] }) {
   );
 }
 
-export function MatchAnalytics({ analytics, balls = [] }) {
+export function MatchAnalytics({ analytics, balls = [], match }) {
   const data = analytics || {};
   const overs = data.overs || [];
   const worm = data.worm || [];
@@ -135,6 +136,7 @@ export function MatchAnalytics({ analytics, balls = [] }) {
           ].map(([label, value]) => <div key={label}><p className="text-lg font-black text-white">{value}</p><p className="text-[10px] text-slate-500">{label}</p></div>)}
         </div>
       </ChartFrame>
+      <PlayerComparison match={match} />
       <ChartFrame title="Partnership analysis" description="Stands calculated from the complete innings delivery stream">
         {partnerships.length ? (
           <div className="space-y-2">{partnerships.map((p) => <div key={p.key} className="flex items-center justify-between gap-3 border-b border-slate-800 pb-2 text-xs"><span className="text-slate-300">Innings {p.innings} · {p.batterNames?.join(' & ') || 'Batting stand'}</span><strong className="text-emerald-300">{p.runs} runs · {p.balls} legal balls</strong></div>)}</div>
