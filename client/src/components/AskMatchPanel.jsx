@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Bot, Mic, MicOff, Send, ShieldCheck } from 'lucide-react';
+import { Bot, Mic, MicOff, Send, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
 
 const QUICK_PROMPTS = [
   'Who is the top scorer?',
@@ -14,6 +14,8 @@ export function AskMatchPanel({ onAskMatch }) {
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
+  const [voiceLanguage, setVoiceLanguage] = useState('en-IN');
+  const [speakingIndex, setSpeakingIndex] = useState(null);
   const [history, setHistory] = useState([
     {
       role: 'assistant',
@@ -73,7 +75,7 @@ export function AskMatchPanel({ onAskMatch }) {
     }
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     const rec = new SpeechRec();
-    rec.lang = 'en-IN';
+    rec.lang = voiceLanguage;
     rec.interimResults = false;
     rec.maxAlternatives = 1;
 
@@ -91,6 +93,27 @@ export function AskMatchPanel({ onAskMatch }) {
     recognitionRef.current = rec;
     rec.start();
   }
+
+  function speakAnswer(answer, index) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (speakingIndex === index) {
+      window.speechSynthesis.cancel();
+      setSpeakingIndex(null);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(String(answer || ''));
+    utterance.lang = voiceLanguage;
+    utterance.rate = 1;
+    utterance.onstart = () => setSpeakingIndex(index);
+    utterance.onend = () => setSpeakingIndex(null);
+    utterance.onerror = () => setSpeakingIndex(null);
+    window.speechSynthesis.speak(utterance);
+  }
+
+  React.useEffect(() => () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  }, []);
 
   return (
     <div className="flex flex-col rounded-2xl border border-slate-800 bg-pitch-900 overflow-hidden h-[430px]">
@@ -121,6 +144,17 @@ export function AskMatchPanel({ onAskMatch }) {
             }`}
           >
             {item.role === 'user' ? item.text : item.answer}
+            {item.role === 'assistant' && !item.error && (
+              <button
+                type="button"
+                onClick={() => speakAnswer(item.answer, idx)}
+                aria-label={speakingIndex === idx ? 'Stop spoken answer' : 'Read answer aloud'}
+                className="mt-2 inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2 py-1 text-[10px] text-sky-300 hover:border-sky-400"
+              >
+                {speakingIndex === idx ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+                {speakingIndex === idx ? 'Stop' : 'Read aloud'}
+              </button>
+            )}
             {item.role === 'assistant' && item.refused && (
               <div className="mt-1 text-[10px] text-amber-300 font-semibold">
                 Refused — outside stored match data
@@ -166,6 +200,17 @@ export function AskMatchPanel({ onAskMatch }) {
         }}
         className="flex items-center gap-2 border-t border-slate-800 p-2.5 bg-pitch-950/50"
       >
+        {voiceSupported && (
+          <select
+            value={voiceLanguage}
+            onChange={(event) => setVoiceLanguage(event.target.value)}
+            aria-label="Voice input language"
+            className="max-w-[76px] rounded-lg border border-slate-700 bg-pitch-900 px-1 py-2 text-[10px] text-slate-300"
+          >
+            <option value="en-IN">EN</option>
+            <option value="hi-IN">HI</option>
+          </select>
+        )}
         {voiceSupported && (
           <button
             type="button"
