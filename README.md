@@ -25,7 +25,12 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - Browser wicket notifications where supported and enabled.
 - Offline PWA shell and cached match/ball data.
 - Voice input for Ask the Match where the browser supports the Web Speech API.
-- Optional Redis Pub/Sub adapter for cross-process event fan-out.
+- Optional Redis Pub/Sub adapter for cross-process event fan-out (not a substitute for shared persistence).
+- **Match intelligence:** transparent deterministic chase-probability heuristic and next-over what-if scenarios, explicitly labelled uncalibrated.
+- **Fan polls:** persistent match polls with one vote per authenticated account and live WebSocket result updates.
+- **Fan achievements:** leaderboard badges for active participation, exact predictions, consistency and first place.
+- **Shareable moments:** boundary and wicket highlights derived from recorded deliveries, with native share / clipboard support.
+- **Operations dashboard:** admin-only process, WebSocket delivery, replay and error counters plus ball-sequence/database integrity checks.
 
 **Scaling note:** Redis Pub/Sub alone does not make SQLite a shared multi-instance database, elect a single simulator, or distribute chat rate limits. G1 should not be described as production-ready horizontal scaling until persistence is migrated to a shared database such as PostgreSQL and distributed coordination/rate limiting is added. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -110,7 +115,7 @@ npm test
 npm run build
 ```
 
-The contract suite includes auth/role checks, prediction scoring and locking, chat moderation/rate limits, Ask the Match grounding, 50-client WebSocket fan-out and reconnect replay. A test being present is not proof it passed in a particular environment; use the GitHub Actions run for the current commit as the verification record.
+The contract suite includes auth/role checks, prediction scoring and locking, chat moderation/rate limits, poll voting rules, operations/integrity access control, Ask the Match grounding, 50-client WebSocket fan-out and reconnect replay. Unit tests cover match-intelligence heuristics and what-if calculations. A test being present is not proof it passed in a particular environment; use the GitHub Actions run for the current commit as the verification record.
 
 ## API contract
 
@@ -123,7 +128,13 @@ The contract suite includes auth/role checks, prediction scoring and locking, ch
 | GET | `/api/matches/:id/balls?since=<seq>` | Read deliveries after a sequence |
 | WS | `/ws?matchId=<id>&since=<seq>` | Snapshot, ordered replay and live events |
 | POST | `/api/matches/:id/predictions` | Submit `{ innings, over, bucket }` |
-| GET | `/api/matches/:id/leaderboard` | Prediction leaderboard |
+| GET | `/api/matches/:id/leaderboard` | Prediction leaderboard and earned badges |
+| GET | `/api/matches/:id/intelligence` | Heuristic chase probability and what-if scenarios |
+| GET | `/api/matches/:id/poll` | Current-cycle fan poll and vote totals |
+| POST | `/api/matches/:id/poll/vote` | Vote with `{ optionIndex }` (one vote per account) |
+| GET | `/api/matches/:id/moments` | Shareable boundaries and wicket moments |
+| GET | `/api/admin/operations` | Admin-only runtime and WebSocket telemetry |
+| GET | `/api/admin/matches/:id/integrity` | Admin-only database and ball-sequence integrity report |
 | POST | `/api/matches/:id/chat` | Send `{ text }` |
 | POST | `/api/matches/:id/ask` | Ask `{ question }`; returns an answer |
 | POST | `/api/matches/:id/simulate` | Admin-only simulator control |
