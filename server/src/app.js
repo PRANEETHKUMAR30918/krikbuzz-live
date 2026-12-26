@@ -46,9 +46,9 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     stop: () => {},
   };
 
-  function enforceAuthRateLimit(req, res) {
+  async function enforceAuthRateLimit(req, res) {
     const key = req.ip || req.socket.remoteAddress || 'unknown';
-    const rate = authLimiter.check(key);
+    const rate = await authLimiter.check(key);
     if (rate.allowed) return null;
     res.set('Retry-After', String(rate.retryAfterSec));
     return res.status(429).json({
@@ -184,7 +184,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       return res.status(400).json({ error: 'Name must be between 2 and 60 characters' });
     }
 
-    const rateLimitResponse = enforceAuthRateLimit(req, res);
+    const rateLimitResponse = await enforceAuthRateLimit(req, res);
     if (rateLimitResponse) return rateLimitResponse;
 
     const normalizedEmail = email.trim().toLowerCase();
