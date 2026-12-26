@@ -10,6 +10,11 @@ export function AuthModal({ open, onClose, onLogin, onSignup }) {
   const [loading, setLoading] = useState(false);
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -22,7 +27,7 @@ export function AuthModal({ open, onClose, onLogin, onSignup }) {
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -48,7 +53,7 @@ export function AuthModal({ open, onClose, onLogin, onSignup }) {
       document.removeEventListener('keydown', handleKeyDown);
       if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) previouslyFocused.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
