@@ -399,6 +399,33 @@ test('JWT authentication accepts HS256 tokens and rejects unsigned tokens', () =
 });
 
 
+test('in-memory pub/sub leases serialize a single local simulator owner and release safely', async () => {
+  const adapter = await createPubSub({ nodeEnv: 'test', redisUrl: '' });
+  try {
+    assert.equal(await adapter.acquireLease('test-simulator', 'owner-a', 10000), true);
+    assert.equal(await adapter.acquireLease('test-simulator', 'owner-b', 10000), false);
+    assert.equal(await adapter.releaseLease('test-simulator', 'owner-b'), false);
+    assert.equal(await adapter.acquireLease('test-simulator', 'owner-a', 10000), true);
+    assert.equal(await adapter.releaseLease('test-simulator', 'owner-a'), true);
+    assert.equal(await adapter.acquireLease('test-simulator', 'owner-b', 10000), true);
+  } finally {
+    await adapter.close();
+  }
+});
+
+test('in-memory rate limits isolate authentication and chat namespaces', async () => {
+  const adapter = await createPubSub({ nodeEnv: 'test', redisUrl: '' });
+  try {
+    for (let i = 0; i < 2; i++) {
+      assert.equal((await adapter.checkRateLimit('same-ip', { max: 2, windowMs: 10000, namespace: 'auth' })).allowed, true);
+    }
+    assert.equal((await adapter.checkRateLimit('same-ip', { max: 2, windowMs: 10000, namespace: 'auth' })).allowed, false);
+    assert.equal((await adapter.checkRateLimit('same-ip', { max: 2, windowMs: 10000, namespace: 'chat' })).allowed, true);
+  } finally {
+    await adapter.close();
+  }
+});
+
 test('production Redis configuration fails closed instead of silently using memory pub/sub', async () => {
   await assert.rejects(
     createPubSub({ nodeEnv: 'production', redisUrl: 'not-a-valid-redis-url' }),
