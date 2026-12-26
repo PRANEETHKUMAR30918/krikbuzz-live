@@ -537,6 +537,20 @@ export function createDatabase(config) {
       }));
     },
 
+    getFixture(id) {
+      const row = db.prepare('SELECT tournament_id FROM fixtures WHERE id = ?').get(id);
+      if (!row) return null;
+      return this.listFixtures(row.tournament_id).find((fixture) => fixture.id === id) || null;
+    },
+
+    linkFixtureMatch(id, matchId) {
+      const fixture = this.getFixture(id);
+      if (!fixture) return null;
+      db.prepare('UPDATE fixtures SET match_id = ?, updated_at = ? WHERE id = ?')
+        .run(matchId, new Date().toISOString(), id);
+      return this.getFixture(id);
+    },
+
     createFixture({ tournamentId, teamA, teamB, venue = '', scheduledAt = null }) {
       const id = `fixture-${crypto.randomUUID()}`;
       const now = new Date().toISOString();
