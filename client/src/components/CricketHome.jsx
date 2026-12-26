@@ -80,7 +80,10 @@ export function CricketHome({ matches = [], onOpenMatch }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [view, setView] = useState('matches');
-  const [favorites, setFavorites] = useState(readFavorites);\n  const [favoriteTeams, setFavoriteTeams] = useState(() => readSavedIds('krikbuzz_favorite_teams'));\n  const [favoritePlayers, setFavoritePlayers] = useState(() => readSavedIds('krikbuzz_favorite_players'));\n  const [directoryFilter, setDirectoryFilter] = useState('all');
+  const [favorites, setFavorites] = useState(readFavorites);
+  const [favoriteTeams, setFavoriteTeams] = useState(() => readSavedIds('krikbuzz_favorite_teams'));
+  const [favoritePlayers, setFavoritePlayers] = useState(() => readSavedIds('krikbuzz_favorite_players'));
+  const [directoryFilter, setDirectoryFilter] = useState('all');
 
   function toggleFavorite(id) {
     setFavorites((current) => {
