@@ -108,6 +108,7 @@ export function createWebPushService(config, db) {
     typeof config.vapidSubject === 'string' && /^(mailto:|https:\/\/)/i.test(config.vapidSubject));
   let vapid = null;
   if (enabled) vapid = vapidPrivateKey(config);
+  const metrics = { attempts: 0, delivered: 0, failed: 0, expired: 0, lastDeliveryAt: null };
 
   async function send(subscription, payload) {
     const { token, publicKey } = createVapidToken(subscription.endpoint, config);
@@ -130,6 +131,7 @@ export function createWebPushService(config, db) {
   async function notifyWicket({ matchId, matchTitle, ball }) {
     if (!enabled) return { delivered: 0, disabled: true };
     const subscriptions = db.getPushSubscriptions(matchId);
+    metrics.attempts += subscriptions.length;
     const results = await Promise.allSettled(subscriptions.map(async (subscription) => {
       const status = await send(subscription, {
         title: `WICKET! · ${matchTitle}`,
@@ -137,18 +139,28 @@ export function createWebPushService(config, db) {
         tag: `wicket-${matchId}-${ball.seq}`,
         url: `/?match=${encodeURIComponent(matchId)}`,
       });
-      if (status === 404 || status === 410) db.deletePushSubscription(subscription.endpoint);
+      if (status === 404 || status === 410) {
+        metrics.expired += 1;
+        db.deletePushSubscription(subscription.endpoint);
+      }
       return status >= 200 && status < 300;
     }));
-    return {
-      delivered: results.filter((result) => result.status === 'fulfilled' && result.value).length,
-      failed: results.filter((result) => result.status === 'rejected' || !result.value).length,
-    };
+    const delivered = results.filter((result) => result.status === 'fulfilled' && result.value).length;
+    const failed = results.filter((result) => result.status === 'rejected' || !result.value).length;
+    metrics.delivered += delivered;
+    metrics.failed += failed;
+    if (results.length) metrics.lastDeliveryAt = new Date().toISOString();
+    return { delivered, failed };
+  }
+
+  function getMetrics() {
+    return { ...metrics };
   }
 
   return {
     enabled,
     publicKey: enabled ? vapid.publicBytes.toString('base64url') : null,
     notifyWicket,
+    getMetrics,
   };
 }
