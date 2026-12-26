@@ -29,7 +29,10 @@ import { MatchAnalytics } from './components/MatchAnalytics.jsx';
 
 export default function App() {
   const [matches, setMatches] = useState([]);
-  const [selectedMatchId, setSelectedMatchId] = useState('demo');
+  const [selectedMatchId, setSelectedMatchId] = useState(() => {
+    if (typeof window === 'undefined') return 'demo';
+    return new URLSearchParams(window.location.search).get('match') || 'demo';
+  });
   const [match, setMatch] = useState(null);
   const [balls, setBalls] = useState([]);
   const [socketBootstrap, setSocketBootstrap] = useState(null);
