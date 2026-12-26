@@ -147,3 +147,50 @@ test('Web Push encrypts payloads with the subscription ECDH key and aes128gcm re
     globalThis.fetch = originalFetch;
   }
 });
+
+test('Web Push metrics count successful, failed and expired subscriptions', async () => {
+  const pair = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const publicJwk = pair.publicKey.export({ format: 'jwk' });
+  const privateJwk = pair.privateKey.export({ format: 'jwk' });
+  const vapidPublicKey = Buffer.concat([
+    Buffer.from([4]),
+    Buffer.from(publicJwk.x, 'base64url'),
+    Buffer.from(publicJwk.y, 'base64url'),
+  ]).toString('base64url');
+  const subscriptions = ['ok', 'gone'].map((name) => {
+    const client = crypto.createECDH('prime256v1');
+    client.generateKeys();
+    return {
+      endpoint: `https://push.example.test/${name}`,
+      keys: { p256dh: client.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') },
+    };
+  });
+  const removed = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => ({ status: String(url).endsWith('/gone') ? 410 : 201 });
+  try {
+    const service = createWebPushService({
+      vapidPublicKey,
+      vapidPrivateKey: privateJwk.d,
+      vapidSubject: 'mailto:ops@example.test',
+    }, {
+      getPushSubscriptions: () => subscriptions,
+      deletePushSubscription: (endpoint) => removed.push(endpoint),
+    });
+    const result = await service.notifyWicket({
+      matchId: 'demo',
+      matchTitle: 'India vs Australia',
+      ball: { seq: 10, batter: 'A Batter', commentary: 'Wicket!' },
+    });
+    const metrics = service.getMetrics();
+    assert.deepEqual(result, { delivered: 1, failed: 1 });
+    assert.equal(metrics.attempts, 2);
+    assert.equal(metrics.delivered, 1);
+    assert.equal(metrics.failed, 1);
+    assert.equal(metrics.expired, 1);
+    assert.deepEqual(removed, ['https://push.example.test/gone']);
+    assert.ok(metrics.lastDeliveryAt);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
