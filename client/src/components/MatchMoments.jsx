@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Share2, Sparkles } from 'lucide-react';
 import { api } from '../api.js';
 
-export function MatchMoments({ matchId, cycle }) {
+export function MatchMoments({ matchId, cycle, lastSeq }) {
   const [moments, setMoments] = useState([]);
   const [error, setError] = useState('');
   const [sharedId, setSharedId] = useState('');
@@ -13,7 +13,7 @@ export function MatchMoments({ matchId, cycle }) {
       .then((result) => { if (!cancelled) setMoments(result.moments || []); })
       .catch((err) => { if (!cancelled) setError(err.message || 'Unable to load match moments.'); });
     return () => { cancelled = true; };
-  }, [matchId, cycle]);
+  }, [matchId, cycle, lastSeq]);
 
   async function share(moment) {
     try {
