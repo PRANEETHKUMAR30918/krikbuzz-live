@@ -23,6 +23,7 @@ import { AuthModal } from './components/AuthModal.jsx';
 import { MatchIntelligence } from './components/MatchIntelligence.jsx';
 import { FanPollPanel } from './components/FanPollPanel.jsx';
 import { OperationsPanel } from './components/OperationsPanel.jsx';
+import { MatchMoments } from './components/MatchMoments.jsx';
 
 export default function App() {
   const [matches, setMatches] = useState([]);
@@ -399,6 +400,7 @@ export default function App() {
                 onVote={handleVotePoll}
                 onOpenAuth={() => setAuthModalOpen(true)}
               />
+              <MatchMoments matchId={selectedMatchId} cycle={match?.cycle} />
               {user?.role === 'admin' && <OperationsPanel matchId={selectedMatchId} />}
 
               {inningsSummaries.length > 0 && (
