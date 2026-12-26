@@ -78,9 +78,9 @@ The AI service receives match facts calculated from persisted ball data. Determi
 
 The current persistence implementation is SQLite using Node's built-in `node:sqlite` module. It is suitable for a compact single-instance demonstration and avoids an external database service. Deployments must attach a persistent writable volume to the directory containing the SQLite file; an ephemeral filesystem will lose data on restart.
 
-Redis Pub/Sub can distribute WebSocket events between processes, but it does **not** make separate SQLite files a shared database, coordinate writes to one SQLite file safely across hosts, elect a single simulator leader, or distribute the in-memory chat rate limiter. Therefore the included Redis adapter is not, by itself, a complete multi-instance deployment. Do not claim G1 horizontal scaling as production-ready on this architecture.
+Redis now distributes WebSocket events between processes, applies atomic chat and authentication rate limits, and provides a renewable lease that elects one demo-simulator leader. The lease is renewed on each simulator interval and expires automatically if the leader process stops renewing it. In-memory mode provides only process-local coordination and remains a single-instance development option.
 
-A robust multi-instance design should migrate persistence to PostgreSQL, use Redis Pub/Sub (or a durable stream) for fan-out, use a database advisory lock or dedicated worker for single simulator ownership, and use Redis-backed rate limiting. This is a deliberate future scaling boundary rather than a hidden guarantee.
+Redis coordination still does **not** make separate SQLite files a shared database or make a SQLite file safe for concurrent writes from multiple hosts. A robust multi-instance production design still requires migration to PostgreSQL (including schema migration and rollback tooling), shared persistence, backup/restore procedures, and a deployment-level failover/reconnect test. Do not claim complete horizontal scaling or production readiness until those items are implemented and verified.
 
 ## Verification
 
