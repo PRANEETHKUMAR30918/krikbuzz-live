@@ -6,25 +6,29 @@ import { createAIService } from './ai.js';
 import { createWsHub } from './wsHub.js';
 import { createSimulator } from './simulator.js';
 import { createApp } from './app.js';
+import { createWebPushService } from './webPush.js';
 
 export async function startServer(configOverrides = {}) {
   const config = loadConfig(configOverrides);
   const db = createDatabase(config);
   const pubsub = await createPubSub(config);
   const aiService = createAIService(config);
+  const pushService = createWebPushService(config, db);
 
   const server = http.createServer();
   const wsHub = createWsHub({ server, db, pubsub });
   // Do not accept HTTP/WS traffic until cross-instance event subscription is ready.
   await wsHub.ready;
-  const simulator = createSimulator({ db, wsHub, aiService, config });
+  const simulator = createSimulator({ db, wsHub, aiService, config, pushService });
   const { app, chatLimiter, authLimiter } = createApp({
     db,
     config,
     aiService,
+    pushService,
     wsHub,
     simulator,
     pubsub,
+    pushService,
   });
 
   server.on('request', app);
