@@ -64,3 +64,86 @@ test('Web Push rejects a VAPID public/private key mismatch', () => {
     vapidSubject: 'mailto:ops@example.test',
   }, { getPushSubscriptions: () => [] }), /do not form a matching pair/);
 });
+
+test('Web Push encrypts payloads with the subscription ECDH key and aes128gcm record format', async () => {
+  const pair = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const publicJwk = pair.publicKey.export({ format: 'jwk' });
+  const privateJwk = pair.privateKey.export({ format: 'jwk' });
+  const vapidPublic = Buffer.concat([
+    Buffer.from([4]),
+    Buffer.from(publicJwk.x, 'base64url'),
+    Buffer.from(publicJwk.y, 'base64url'),
+  ]);
+  const vapidPublicKey = vapidPublic.toString('base64url');
+  const client = crypto.createECDH('prime256v1');
+  client.generateKeys();
+  const auth = crypto.randomBytes(16);
+  const subscription = {
+    endpoint: 'https://push.example.test/send/abc',
+    keys: { p256dh: client.getPublicKey().toString('base64url'), auth: auth.toString('base64url') },
+  };
+  const expected = { title: 'WICKET!', body: 'A Batter is out!' };
+  let captured;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, options) => {
+    captured = options;
+    return { status: 201 };
+  };
+  try {
+    const service = createWebPushService({
+      vapidPublicKey,
+      vapidPrivateKey: privateJwk.d,
+      vapidSubject: 'mailto:ops@example.test',
+    }, {
+      getPushSubscriptions: () => [subscription],
+      deletePushSubscription: () => {},
+    });
+    const result = await service.notifyWicket({
+      matchId: 'demo',
+      matchTitle: 'India vs Australia',
+      ball: { seq: 9, batter: 'A Batter', commentary: expected.body },
+    });
+    assert.equal(result.delivered, 1);
+    assert.equal(captured.headers['Content-Encoding'], 'aes128gcm');
+    const body = Buffer.from(captured.body);
+    assert.equal(body.length > 86, true);
+    const salt = body.subarray(0, 16);
+    const recordSize = body.readUInt32BE(16);
+    const keyLength = body[20];
+    const serverPublic = body.subarray(21, 21 + keyLength);
+    const encrypted = body.subarray(21 + keyLength);
+    assert.equal(recordSize, 4096);
+    assert.equal(keyLength, 65);
+
+    const shared = client.computeSecret(serverPublic);
+    const hmac = (key, value) => crypto.createHmac('sha256', key).update(value).digest();
+    const expand = (prk, info, length) => {
+      let previous = Buffer.alloc(0), output = Buffer.alloc(0), counter = 1;
+      while (output.length < length) {
+        previous = hmac(prk, Buffer.concat([previous, info, Buffer.from([counter++])]));
+        output = Buffer.concat([output, previous]);
+      }
+      return output.subarray(0, length);
+    };
+    const authPrk = hmac(auth, shared);
+    const ikm = expand(authPrk, Buffer.concat([
+      Buffer.from('WebPush: info\0'),
+      client.getPublicKey(),
+      serverPublic,
+    ]), 32);
+    const prk = hmac(salt, ikm);
+    const cek = expand(prk, Buffer.from('Content-Encoding: aes128gcm\0'), 16);
+    const nonce = expand(prk, Buffer.from('Content-Encoding: nonce\0'), 12);
+    const ciphertext = encrypted.subarray(0, -16);
+    const tag = encrypted.subarray(-16);
+    const decipher = crypto.createDecipheriv('aes-128-gcm', cek, nonce);
+    decipher.setAuthTag(tag);
+    const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    assert.equal(plaintext.at(-1), 2);
+    const payload = JSON.parse(plaintext.subarray(0, -1).toString('utf8'));
+    assert.equal(payload.title, expected.title);
+    assert.equal(payload.body, expected.body);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
