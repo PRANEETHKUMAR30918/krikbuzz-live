@@ -28,7 +28,6 @@ export async function startServer(configOverrides = {}) {
     wsHub,
     simulator,
     pubsub,
-    pushService,
   });
 
   server.on('request', app);
@@ -60,6 +59,7 @@ export async function startServer(configOverrides = {}) {
     db,
     config,
     aiService,
+    pushService,
     wsHub,
     simulator,
     pubsub,
