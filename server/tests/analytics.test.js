@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMatchAnalytics } from '../src/analytics.js';
+import { buildMatchAnalytics, calculateNetRunRate } from '../src/analytics.js';
 
 const ball = (overrides = {}) => ({
   seq: 1,
@@ -63,4 +63,30 @@ test('analytics handles an empty match without fabricated values', () => {
   assert.deepEqual(result.worm, []);
   assert.deepEqual(result.partnerships, []);
   assert.deepEqual(result.boundaries, { fours: 0, sixes: 0, wickets: 0, extras: 0 });
+});
+
+test('net run rate compares scoring rates using legal balls faced', () => {
+  assert.equal(calculateNetRunRate({
+    runsScored: 120,
+    ballsFaced: 120,
+    runsConceded: 100,
+    ballsBowled: 120,
+  }), 1);
+  assert.equal(calculateNetRunRate({
+    runsScored: 60,
+    ballsFaced: 30,
+    runsConceded: 60,
+    ballsBowled: 36,
+  }), 2);
+});
+
+test('net run rate safely handles zero-ball innings and rejects invalid totals', () => {
+  assert.equal(calculateNetRunRate({
+    runsScored: 0,
+    ballsFaced: 0,
+    runsConceded: 0,
+    ballsBowled: 0,
+  }), 0);
+  assert.throws(() => calculateNetRunRate({ runsScored: -1 }), RangeError);
+  assert.throws(() => calculateNetRunRate({ ballsFaced: Number.NaN }), RangeError);
 });
