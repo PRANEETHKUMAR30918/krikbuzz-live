@@ -88,6 +88,85 @@ test('contract: GET /api/health returns { status: "ok" }', async () => {
   assert.deepEqual(data, { status: 'ok' });
 });
 
+test('tournaments: public discovery and admin-only tournament and fixture management', async () => {
+  const publicList = await req('/api/tournaments');
+  assert.equal(publicList.status, 200);
+  assert.deepEqual(publicList.data.tournaments, []);
+
+  const fan = await req('/api/auth/signup', {
+    method: 'POST',
+    body: { email: 'tournament-fan@test.com', password: 'password123', name: 'Tournament Fan' },
+  });
+  const fanCreate = await req('/api/tournaments', {
+    method: 'POST',
+    token: fan.data.token,
+    body: { name: 'Test Premier League', format: 'T20' },
+  });
+  assert.equal(fanCreate.status, 403);
+
+  const admin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { email: ctx.config.adminEmail, password: ctx.config.adminPassword },
+  });
+  assert.equal(admin.status, 200);
+  const invalidTournament = await req('/api/tournaments', {
+    method: 'POST',
+    token: admin.data.token,
+    body: { name: 'X', format: 'T20' },
+  });
+  assert.equal(invalidTournament.status, 400);
+
+  const created = await req('/api/tournaments', {
+    method: 'POST',
+    token: admin.data.token,
+    body: { name: 'Test Premier League', format: 'T20', season: '2027', organizer: 'Krikbuzz' },
+  });
+  assert.equal(created.status, 201);
+  const tournamentId = created.data.tournament.id;
+  assert.equal(created.data.tournament.status, 'upcoming');
+
+  const invalidFixture = await req(`/api/tournaments/${tournamentId}/fixtures`, {
+    method: 'POST',
+    token: admin.data.token,
+    body: { teamA: { name: 'India', shortName: 'IND' }, teamB: { name: 'India', shortName: 'IND' } },
+  });
+  assert.equal(invalidFixture.status, 400);
+
+  const fixture = await req(`/api/tournaments/${tournamentId}/fixtures`, {
+    method: 'POST',
+    token: admin.data.token,
+    body: {
+      teamA: { name: 'India', shortName: 'IND' },
+      teamB: { name: 'Australia', shortName: 'AUS' },
+      venue: 'Example Ground',
+      scheduledAt: '2027-01-15T10:00:00.000Z',
+    },
+  });
+  assert.equal(fixture.status, 201);
+  assert.equal(fixture.data.fixture.status, 'scheduled');
+
+  const fixtures = await req(`/api/tournaments/${tournamentId}/fixtures`);
+  assert.equal(fixtures.status, 200);
+  assert.equal(fixtures.data.fixtures.length, 1);
+  assert.equal(fixtures.data.fixtures[0].teamB.shortName, 'AUS');
+
+  const updatedFixture = await req(`/api/fixtures/${fixture.data.fixture.id}/status`, {
+    method: 'PATCH',
+    token: admin.data.token,
+    body: { status: 'live' },
+  });
+  assert.equal(updatedFixture.status, 200);
+  assert.equal(updatedFixture.data.fixture.status, 'live');
+
+  const updatedTournament = await req(`/api/tournaments/${tournamentId}/status`, {
+    method: 'PATCH',
+    token: admin.data.token,
+    body: { status: 'ongoing' },
+  });
+  assert.equal(updatedTournament.status, 200);
+  assert.equal(updatedTournament.data.tournament.status, 'ongoing');
+});
+
 test('security: operations telemetry is admin-only and reports realtime counters', async () => {
   const denied = await req('/api/admin/operations');
   assert.equal(denied.status, 401);
