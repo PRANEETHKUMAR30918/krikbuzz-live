@@ -20,6 +20,7 @@ import { AskMatchPanel } from './components/AskMatchPanel.jsx';
 import { InningsSummaryCard } from './components/InningsSummaryCard.jsx';
 import { AdminControls } from './components/AdminControls.jsx';
 import { AuthModal } from './components/AuthModal.jsx';
+import { MatchIntelligence } from './components/MatchIntelligence.jsx';
 
 export default function App() {
   const [matches, setMatches] = useState([]);
@@ -31,6 +32,7 @@ export default function App() {
   const [myPredictions, setMyPredictions] = useState([]);
   const [chatMessages, setChatMessages] = useState([]);
   const [inningsSummaries, setInningsSummaries] = useState([]);
+  const [intelligence, setIntelligence] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isOfflineCached, setIsOfflineCached] = useState(false);
@@ -134,6 +136,19 @@ export default function App() {
       cancelled = true;
     };
   }, [selectedMatchId]);
+
+  // Refresh transparent chase intelligence when the score changes.
+  useEffect(() => {
+    let cancelled = false;
+    if (!selectedMatchId || !match) {
+      setIntelligence(null);
+      return undefined;
+    }
+    api.getIntelligence(selectedMatchId)
+      .then((result) => { if (!cancelled) setIntelligence(result); })
+      .catch(() => { if (!cancelled) setIntelligence(null); });
+    return () => { cancelled = true; };
+  }, [selectedMatchId, match?.lastSeq, match?.cycle, match?.innings, match?.status]);
 
   // Fetch user's predictions when authenticated or match changes
   const refreshMyPredictions = useCallback(async () => {
@@ -357,6 +372,8 @@ export default function App() {
               {user?.role === 'admin' && match && (
                 <AdminControls match={match} onSimulate={handleSimulate} />
               )}
+
+              <MatchIntelligence data={intelligence} loading={!intelligence && Boolean(match)} />
 
               {inningsSummaries.length > 0 && (
                 <InningsSummaryCard summaries={inningsSummaries} />
