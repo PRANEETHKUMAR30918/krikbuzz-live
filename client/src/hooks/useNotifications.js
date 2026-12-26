@@ -92,15 +92,8 @@ export function useNotifications(user, matchId) {
     setEnabled(granted);
     localStorage.setItem(PREF_KEY, String(granted));
     setPushError('');
-    if (granted && user?.id && matchId) {
-      try {
-        const active = await registerBackgroundPush(matchId);
-        setPushEnabled(active);
-      } catch (error) {
-        setPushEnabled(false);
-        setPushError(error.message || 'Could not enable background push.');
-      }
-    }
+    // The effect owns subscription setup so enabling and match changes share
+    // one serialized registration path rather than racing subscribe() calls.
     return granted;
   }, [supported, enabled, user?.id, matchId]);
 
