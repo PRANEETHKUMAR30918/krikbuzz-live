@@ -39,6 +39,7 @@ export function useMatchSounds() {
     try {
       context = new AudioContextClass();
       const notes = isWicket ? [220, 165] : isSix ? [660, 880, 1100] : [520, 780];
+      void context.resume();
       const now = context.currentTime;
       notes.forEach((frequency, index) => {
         const oscillator = context.createOscillator();
