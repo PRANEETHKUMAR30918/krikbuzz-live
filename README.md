@@ -155,3 +155,10 @@ AI assistance was used for architecture review, code review, implementation sugg
 ## Architecture and walkthrough
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the component diagram, database model, replay sequence, AI trust boundaries and scaling trade-offs. The most important design decision is that the live score is derived from persisted ball records, while optional model calls never sit on the critical path for publishing a delivery.
+
+
+## AI grounding and independent scoring audit
+
+Ask the Match may use a configured LLM to normalize unfamiliar wording, but model-generated answers are never trusted: normalized wording must preserve numeric and player references and pass the deterministic match-facts resolver. Commentary candidates are checked for unsupported numbers, unrelated known players, wicket claims and boundary claims; rejected candidates fall back to deterministic commentary.
+
+The independent delivery aggregator at `server/src/independentScorer.js` recalculates score totals, wickets, legal balls, extras, boundaries and bowler figures without calling production scorecard helpers. Its audit suite compares both implementations across 500 generated innings. This is a consistency audit, not proof that every cricket-law edge case has been certified.
