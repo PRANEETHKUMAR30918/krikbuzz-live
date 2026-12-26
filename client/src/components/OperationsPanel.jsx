@@ -61,6 +61,25 @@ export function OperationsPanel({ matchId }) {
               </div>
             ))}
           </div>
+          {report.ai?.metrics && (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="AI quality metrics">
+              {[
+                ['Remote calls', report.ai.metrics.remoteRequests],
+                ['Remote failures', report.ai.metrics.remoteFailures],
+                ['Validated commentary', report.ai.metrics.commentaryValidated],
+                ['Commentary fallbacks', report.ai.metrics.commentaryFallbacks],
+                ['AI questions', report.ai.metrics.askRequests],
+                ['Grounded refusals', report.ai.metrics.askRefusals],
+                ['Normalized questions', report.ai.metrics.askNormalized],
+                ['Avg AI latency', `${report.ai.metrics.averageRemoteLatencyMs || 0} ms`],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl border border-slate-800 bg-pitch-950/70 p-2.5">
+                  <p className="text-[10px] text-slate-500">{label}</p>
+                  <p className="mt-1 font-mono text-sm font-bold text-white">{Number.isFinite(Number(value)) ? Number(value).toLocaleString() : value}</p>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-400">
             <span>Runtime {report.runtime.uptimeSeconds}s</span>
             <span>RSS {formatBytes(report.runtime.memory.rssBytes)}</span>
@@ -86,7 +105,7 @@ export function OperationsPanel({ matchId }) {
         </div>
       )}
       {report && <p className="text-[10px] leading-relaxed text-amber-200/80">Horizontal scaling: {report.scaling?.multiInstanceReady ? 'ready' : 'not enabled'} — {report.scaling?.reason || 'single-instance configuration'}.</p>}
-      <p className="text-[10px] leading-relaxed text-slate-500">Counters are process-local and reset on restart. Use load tests and external monitoring for deployment-level latency and availability claims.</p>
+      <p className="text-[10px] leading-relaxed text-slate-500">Counters are process-local and reset on restart. AI latency is an in-process aggregate, not a percentile. Use load tests and external monitoring for deployment-level latency and availability claims.</p>
     </section>
   );
 }
