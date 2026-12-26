@@ -252,6 +252,16 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
     return res.json({ balls });
   });
 
+  app.get('/api/matches/:id/snapshots', (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    return res.json({
+      matchId: match.id,
+      cycle: match.cycle,
+      snapshots: db.getMatchSnapshots(match.id, match.cycle),
+    });
+  });
+
   app.get('/api/matches/:id/moments', (req, res) => {
     const match = db.getMatch(req.params.id);
     if (!match) return res.status(404).json({ error: 'Match not found' });
