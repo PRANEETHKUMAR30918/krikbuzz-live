@@ -11,7 +11,7 @@ function buildOverData(balls = []) {
     const innings = Number(ball.innings || 1);
     const over = Number(ball.over || 1);
     if (!stand || stand.innings !== innings) {
-      if (stand && stand.balls > 0) partnerships.push(stand);
+      if (stand && stand.balls > 0) partnerships.push({ ...stand, batterNames: [...stand.batterNames] });
       stand = { innings, batterNames: new Set(), runs: 0, balls: 0, wickets: 0 };
     }
     if (ball.batter) stand.batterNames.add(ball.batter);
