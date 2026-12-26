@@ -69,10 +69,7 @@ function ComparisonGroup({ title, rows, emptyText }) {
     ? [['Runs', 'runs'], ['Balls faced', 'balls'], ['Fours', 'fours'], ['Sixes', 'sixes'], ['Strike rate', 'strikeRate', '', 2]]
     : [['Wickets', 'wickets'], ['Runs conceded', 'runs'], ['Overs (legal balls)', 'legalBalls'], ['Maidens', 'maidens'], ['Economy', 'economy', '', 2]];
   const getValue = (player, key) => {
-    if (key === 'legalBalls') {
-      const [overs = '0', balls = '0'] = String(player?.overs || '0.0').split('.');
-      return Number(overs) * 6 + Number(balls);
-    }
+    if (key === 'legalBalls') return Number(player?.legalBalls || 0);
     return Number(player?.[key] || 0);
   };
 
