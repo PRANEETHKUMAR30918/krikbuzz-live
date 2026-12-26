@@ -73,15 +73,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
   // Health Check
   // -------------------------------------------------------
   app.get('/api/health', (_req, res) => {
-    res.json({
-      status: 'ok',
-      service: 'krikbuzz-live',
-      uptimeSec: Math.floor(process.uptime()),
-      aiProvider: aiService.provider,
-      pubsubMode: pubsub.mode,
-      wsClients: wsHub.getConnectedCount(),
-      timestamp: new Date().toISOString(),
-    });
+    res.json({ status: 'ok' });
   });
 
   // -------------------------------------------------------
@@ -208,13 +200,20 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
       since = Number(sinceRaw);
     }
 
-    const balls = db.getBallsSince(match.id, since);
-    return res.json({
-      matchId: match.id,
-      since,
-      lastSeq: match.lastSeq,
-      balls,
-    });
+    // Return the complete sequence after the requested cursor. The DB helper
+    // is deliberately paginated so a long-running match cannot be truncated
+    // by its per-query safety limit.
+    const pageSize = 5000;
+    const balls = [];
+    let cursor = since;
+    while (true) {
+      const page = db.getBallsSince(match.id, cursor, pageSize);
+      if (page.length === 0) break;
+      balls.push(...page);
+      cursor = page[page.length - 1].seq;
+      if (page.length < pageSize) break;
+    }
+    return res.json({ balls });
   });
 
   app.get('/api/matches/:id/innings-summaries', (req, res) => {
