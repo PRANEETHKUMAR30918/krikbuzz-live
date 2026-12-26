@@ -259,7 +259,7 @@ export function CricketHome({ matches = [], onOpenMatch }) {
                 </div>
               </article>
             ))}
-            {!teams.length && <p className="col-span-full py-10 text-center text-xs text-slate-500">No teams match this search.</p>}
+            {!teams.some((team) => directoryFilter !== 'following' || favoriteTeams.includes(team.shortName || team.name)) && <p className="col-span-full py-10 text-center text-xs text-slate-500">No followed teams match this search.</p>}
           </div>
         )}
 
@@ -284,7 +284,7 @@ export function CricketHome({ matches = [], onOpenMatch }) {
                 </div>
               </article>
             ))}
-            {!players.length && <p className="col-span-full py-10 text-center text-xs text-slate-500">No players match this search.</p>}
+            {!players.some((player) => directoryFilter !== 'following' || favoritePlayers.includes(`${player.team.shortName || player.team.name}:${player.name}`)) && <p className="col-span-full py-10 text-center text-xs text-slate-500">No followed players match this search.</p>}
           </div>
         )}
       </section>
