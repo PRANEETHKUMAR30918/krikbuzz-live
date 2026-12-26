@@ -88,6 +88,31 @@ test('contract: GET /api/health returns { status: "ok" }', async () => {
   assert.deepEqual(data, { status: 'ok' });
 });
 
+test('security: operations telemetry is admin-only and reports realtime counters', async () => {
+  const denied = await req('/api/admin/operations');
+  assert.equal(denied.status, 401);
+
+  const fanSignup = await req('/api/auth/signup', {
+    method: 'POST',
+    body: { email: 'ops-fan@test.com', password: 'password123', name: 'Ops Fan' },
+  });
+  assert.equal(fanSignup.status, 201);
+  const fanDenied = await req('/api/admin/operations', { token: fanSignup.data.token });
+  assert.equal(fanDenied.status, 403);
+
+  const adminLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { email: ctx.config.adminEmail, password: ctx.config.adminPassword },
+  });
+  assert.equal(adminLogin.status, 200);
+  const result = await req('/api/admin/operations', { token: adminLogin.data.token });
+  assert.equal(result.status, 200);
+  assert.equal(result.data.pubsub.mode, 'memory');
+  assert.equal(typeof result.data.realtime.connectedClients, 'number');
+  assert.equal(typeof result.data.realtime.ballBroadcasts, 'number');
+  assert.equal(typeof result.data.runtime.memory.rssBytes, 'number');
+});
+
 test('contract: auth rejects oversized or malformed signup and login input', async () => {
   const cases = [
     { email: 'not-an-email', password: 'password123', name: 'Valid Name' },
