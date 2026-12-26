@@ -494,7 +494,7 @@ export function createSimulator({ db, wsHub, aiService, config, pushService, pub
       void tickDemoWithLease(leaseTtlMs);
     }, intervalMs);
     demoTimer.unref?.();
-    console.log(`[Simulator] Demo simulator election enabled (interval=${intervalMs}ms, lease=${leaseTtlMs}ms`);
+    console.log(`[Simulator] Demo simulator election enabled (interval=${intervalMs}ms, lease=${leaseTtlMs}ms)`);
   }
 
   function stopDemoLoop() {
