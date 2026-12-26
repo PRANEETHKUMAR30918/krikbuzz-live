@@ -113,6 +113,26 @@ test('security: operations telemetry is admin-only and reports realtime counters
   assert.equal(typeof result.data.runtime.memory.rssBytes, 'number');
 });
 
+test('security: match integrity report is admin-only and validates sequence continuity', async () => {
+  const fan = await req('/api/auth/signup', {
+    method: 'POST',
+    body: { email: 'integrity-fan@test.com', password: 'password123', name: 'Integrity Fan' },
+  });
+  const fanDenied = await req('/api/admin/matches/demo/integrity', { token: fan.data.token });
+  assert.equal(fanDenied.status, 403);
+
+  const admin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { email: ctx.config.adminEmail, password: ctx.config.adminPassword },
+  });
+  const result = await req('/api/admin/matches/demo/integrity', { token: admin.data.token });
+  assert.equal(result.status, 200);
+  assert.equal(result.data.matchId, 'demo');
+  assert.equal(result.data.sequenceContiguous, true);
+  assert.equal(result.data.database, 'ok');
+  assert.equal(result.data.healthy, true);
+});
+
 test('contract: auth rejects oversized or malformed signup and login input', async () => {
   const cases = [
     { email: 'not-an-email', password: 'password123', name: 'Valid Name' },
