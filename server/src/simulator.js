@@ -225,10 +225,11 @@ function rollDelivery(overrides = {}) {
   }
 }
 
-export function createSimulator({ db, wsHub, aiService, config, pushService }) {
+export function createSimulator({ db, wsHub, aiService, config, pushService, pubsub }) {
   let demoTimer = null;
   let demoCooldownTicks = 0;
   let ticking = false;
+  const leaseOwner = `${pubsub?.instanceId || 'local'}:${process.pid}`;
 
   async function bowlOneBall(matchId, overrides = {}, { autoLoopDemo = false } = {}) {
     let match = db.getMatch(matchId);
@@ -471,25 +472,40 @@ export function createSimulator({ db, wsHub, aiService, config, pushService }) {
     }
   }
 
+  async function tickDemoWithLease(ttlMs) {
+    try {
+      if (pubsub?.acquireLease) {
+        const acquired = await pubsub.acquireLease('demo-simulator', leaseOwner, ttlMs);
+        if (!acquired) return;
+      }
+      await tickDemo();
+    } catch (err) {
+      console.error('[Simulator Lease Error]', err.message);
+    }
+  }
+
   function startDemoLoop() {
     if (!config.simulatorEnabled || demoTimer) return;
     const intervalMs = Math.max(500, config.simulatorIntervalMs);
-    // Ensure demo match has at least 1 ball right on startup so UI & tests see live action immediately
-    const demo = db.getMatch('demo');
-    if (demo && demo.lastSeq === 0) {
-      void tickDemo();
-    }
+    const leaseTtlMs = Math.max(10000, intervalMs * 4);
+    // Redis elects one simulator leader; the lease expires automatically after a crash.
+    void tickDemoWithLease(leaseTtlMs);
     demoTimer = setInterval(() => {
-      void tickDemo();
+      void tickDemoWithLease(leaseTtlMs);
     }, intervalMs);
     demoTimer.unref?.();
-    console.log(`[Simulator] Driving match "demo" every ${intervalMs}ms (infinite loop with monotonic seq)`);
+    console.log(`[Simulator] Demo simulator election enabled (interval=${intervalMs}ms, lease=${leaseTtlMs}ms`);
   }
 
   function stopDemoLoop() {
     if (demoTimer) {
       clearInterval(demoTimer);
       demoTimer = null;
+    }
+    if (pubsub?.releaseLease) {
+      void pubsub.releaseLease('demo-simulator', leaseOwner).catch((err) => {
+        console.error('[Simulator Lease Release Error]', err.message);
+      });
     }
   }
 
