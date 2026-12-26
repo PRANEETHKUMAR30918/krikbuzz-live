@@ -102,13 +102,17 @@ export function validatePushSubscription(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   try {
     const endpoint = new URL(value.endpoint);
+    const clientPublicKey = fromB64url(value.keys?.p256dh);
+    const authSecret = fromB64url(value.keys?.auth);
+    if (clientPublicKey.length !== 65 || clientPublicKey[0] !== 4 || authSecret.length !== 16) return false;
+    const curveCheck = crypto.createECDH('prime256v1');
+    curveCheck.generateKeys();
+    curveCheck.computeSecret(clientPublicKey);
     return typeof value.endpoint === 'string' && value.endpoint.length <= 2048 &&
       !endpoint.username && !endpoint.password && endpoint.protocol === 'https:' &&
       isTrustedPushHost(endpoint.hostname) &&
       typeof value.keys?.p256dh === 'string' &&
-      typeof value.keys?.auth === 'string' &&
-      fromB64url(value.keys.p256dh).length === 65 &&
-      fromB64url(value.keys.auth).length === 16;
+      typeof value.keys?.auth === 'string';
   } catch {
     return false;
   }
