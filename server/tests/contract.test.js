@@ -133,6 +133,46 @@ test('security: match integrity report is admin-only and validates sequence cont
   assert.equal(result.data.healthy, true);
 });
 
+test('fan poll: authenticated fan can vote once and live totals are returned', async () => {
+  const signup = await req('/api/auth/signup', {
+    method: 'POST',
+    body: { email: 'poll-fan@test.com', password: 'password123', name: 'Poll Fan' },
+  });
+  assert.equal(signup.status, 201);
+
+  const before = await req('/api/matches/demo/poll', { token: signup.data.token });
+  assert.equal(before.status, 200);
+  assert.equal(before.data.poll.question, 'Who will win this match?');
+  assert.equal(before.data.poll.totalVotes, 0);
+  assert.equal(before.data.poll.myVote, null);
+
+  const vote = await req('/api/matches/demo/poll/vote', {
+    method: 'POST',
+    token: signup.data.token,
+    body: { optionIndex: 0 },
+  });
+  assert.equal(vote.status, 201);
+  assert.equal(vote.data.poll.totalVotes, 1);
+  assert.equal(vote.data.poll.myVote, 0);
+
+  const duplicate = await req('/api/matches/demo/poll/vote', {
+    method: 'POST',
+    token: signup.data.token,
+    body: { optionIndex: 1 },
+  });
+  assert.equal(duplicate.status, 409);
+
+  const invalid = await req('/api/matches/demo/poll/vote', {
+    method: 'POST',
+    token: (await req('/api/auth/signup', {
+      method: 'POST',
+      body: { email: 'poll-other@test.com', password: 'password123', name: 'Other Fan' },
+    })).data.token,
+    body: { optionIndex: 8 },
+  });
+  assert.equal(invalid.status, 400);
+});
+
 test('contract: auth rejects oversized or malformed signup and login input', async () => {
   const cases = [
     { email: 'not-an-email', password: 'password123', name: 'Valid Name' },
