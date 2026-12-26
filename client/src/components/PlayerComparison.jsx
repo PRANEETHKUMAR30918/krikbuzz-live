@@ -4,9 +4,23 @@ function uniqueRows(rows, key = 'name') {
   const index = new Map();
   for (const row of rows || []) {
     const name = String(row?.[key] || '').trim();
-    if (name && !index.has(name)) index.set(name, { ...row, name });
+    if (!name) continue;
+    const current = index.get(name) || { name, runs: 0, balls: 0, fours: 0, sixes: 0, wickets: 0, maidens: 0, legalBalls: 0 };
+    current.runs += Number(row.runs || 0);
+    current.balls += Number(row.balls || 0);
+    current.fours += Number(row.fours || 0);
+    current.sixes += Number(row.sixes || 0);
+    current.wickets += Number(row.wickets || 0);
+    current.maidens += Number(row.maidens || 0);
+    const [overs = '0', balls = '0'] = String(row.overs || '0.0').split('.');
+    current.legalBalls += Number(overs) * 6 + Number(balls);
+    index.set(name, current);
   }
-  return [...index.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...index.values()].map((player) => ({
+    ...player,
+    strikeRate: player.balls ? Number(((player.runs * 100) / player.balls).toFixed(2)) : 0,
+    economy: player.legalBalls ? Number(((player.runs * 6) / player.legalBalls).toFixed(2)) : 0,
+  })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function PlayerSelect({ label, value, onChange, players }) {
