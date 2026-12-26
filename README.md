@@ -23,6 +23,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 
 - **Cricket discovery homepage:** searchable match cards, live/upcoming/results filters, locally persisted followed matches, and responsive navigation between Home and Match Centre.
 - **Team and player directories:** discover teams and listed squad members from available match metadata, with links back to relevant match context. These directories do not fabricate career statistics or tournament records.
+- **Tournament and fixture administration:** administrators can create competitions, publish team-versus-team fixtures with venue and scheduled time, and update tournament/fixture lifecycle status. Public visitors can browse published schedules. Fixtures remain schedule records until explicitly connected to a separately managed match; no live score is invented for an unlinked fixture.
 
 - AI-generated innings summaries with three highlights (with deterministic fallback).
 - **Wicket alerts:** foreground browser notifications plus optional authenticated background Web Push using VAPID and encrypted `aes128gcm` payloads. Background push requires HTTPS and server-side VAPID keys.
@@ -130,6 +131,12 @@ The contract suite includes auth/role checks, prediction scoring and locking, ch
 | GET | `/api/health` | Health status |
 | POST | `/api/auth/signup` | Signup with `{ email, password, name }` |
 | POST | `/api/auth/login` | Login with `{ email, password }` |
+| GET | `/api/tournaments` | List public tournaments |
+| POST | `/api/tournaments` | Admin-only tournament creation |
+| PATCH | `/api/tournaments/:id/status` | Admin-only tournament lifecycle update |
+| GET | `/api/tournaments/:id/fixtures` | List tournament fixtures |
+| POST | `/api/tournaments/:id/fixtures` | Admin-only fixture scheduling |
+| PATCH | `/api/fixtures/:id/status` | Admin-only fixture lifecycle update |
 | GET | `/api/matches` | List matches |
 | GET | `/api/matches/:id/balls?since=<seq>` | Read deliveries after a sequence |
 | WS | `/ws?matchId=<id>&since=<seq>` | Snapshot, ordered replay and live events |
