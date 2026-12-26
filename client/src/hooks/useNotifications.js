@@ -56,7 +56,7 @@ export function useNotifications(user, matchId) {
       return undefined;
     }
     registerBackgroundPush(matchId)
-      .then((active) => { if (!cancelled) setPushEnabled(active); })
+      .then((active) => { if (!cancelled) { setPushEnabled(active); setPushError(''); } })
       .catch((error) => {
         if (!cancelled) {
           setPushEnabled(false);
