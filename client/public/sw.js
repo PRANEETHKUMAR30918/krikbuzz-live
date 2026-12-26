@@ -67,7 +67,8 @@ self.addEventListener('fetch', (event) => {
   const isPublicMatchRead =
     url.pathname === '/api/matches' ||
     /^\/api\/matches\/[^/]+$/.test(url.pathname) ||
-    /^\/api\/matches\/[^/]+\/balls$/.test(url.pathname);
+    /^\/api\/matches\/[^/]+\/balls$/.test(url.pathname) ||
+    /^\/api\/matches\/[^/]+\/analytics$/.test(url.pathname);
 
   if (isPublicMatchRead) {
     event.respondWith(
