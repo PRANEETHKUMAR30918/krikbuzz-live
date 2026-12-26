@@ -75,6 +75,7 @@ function MatchCard({ match, favorite, onFavorite, onOpen }) {
 export function CricketHome({ matches = [], onOpenMatch }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [view, setView] = useState('matches');
   const [favorites, setFavorites] = useState(readFavorites);
 
   function toggleFavorite(id) {
@@ -97,6 +98,36 @@ export function CricketHome({ matches = [], onOpenMatch }) {
       return (rank[a.status] ?? 3) - (rank[b.status] ?? 3);
     });
   }, [matches, query, filter, favorites]);
+
+  const teams = useMemo(() => {
+    const index = new Map();
+    matches.forEach((match) => {
+      [match.teamA, match.teamB].filter(Boolean).forEach((team) => {
+        const key = team.id || team.shortName || team.name;
+        if (!key) return;
+        const current = index.get(key) || { ...team, matchIds: [], liveCount: 0 };
+        current.matchIds = [...new Set([...current.matchIds, match.id])];
+        if (match.status === 'live') current.liveCount += 1;
+        index.set(key, current);
+      });
+    });
+    return [...index.values()].filter((team) => !query.trim() || `${team.name} ${team.shortName}`.toLowerCase().includes(query.trim().toLowerCase()));
+  }, [matches, query]);
+
+  const players = useMemo(() => {
+    const index = new Map();
+    matches.forEach((match) => {
+      [match.teamA, match.teamB].filter(Boolean).forEach((team) => {
+        (team.players || []).forEach((name) => {
+          const key = `${team.shortName || team.name}:${name}`;
+          const current = index.get(key) || { name, team, matchIds: [] };
+          current.matchIds = [...new Set([...current.matchIds, match.id])];
+          index.set(key, current);
+        });
+      });
+    });
+    return [...index.values()].filter((player) => !query.trim() || `${player.name} ${player.team.name} ${player.team.shortName}`.toLowerCase().includes(query.trim().toLowerCase()));
+  }, [matches, query]);
 
   const liveCount = matches.filter((match) => match.status === 'live').length;
   const upcomingCount = matches.filter((match) => match.status !== 'live' && match.status !== 'completed').length;
@@ -130,6 +161,18 @@ export function CricketHome({ matches = [], onOpenMatch }) {
           </label>
         </div>
 
+        <div className="mt-4 flex gap-2 border-b border-slate-800" role="tablist" aria-label="Cricket directory">
+          {[
+            { id: 'matches', label: 'Matches' },
+            { id: 'teams', label: 'Teams' },
+            { id: 'players', label: 'Players' },
+          ].map((item) => (
+            <button key={item.id} type="button" role="tab" aria-selected={view === item.id} onClick={() => setView(item.id)} className={`border-b-2 px-3 py-2.5 text-xs font-bold transition ${view === item.id ? 'border-emerald-400 text-emerald-300' : 'border-transparent text-slate-500 hover:text-white'}`}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter matches">
           {FILTERS.map((item) => (
             <button key={item.id} type="button" onClick={() => setFilter(item.id)} aria-pressed={filter === item.id} className={`shrink-0 rounded-full border px-3 py-2 text-[11px] font-bold transition ${filter === item.id ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200' : 'border-slate-800 bg-pitch-900 text-slate-400 hover:text-white'}`}>
@@ -138,18 +181,61 @@ export function CricketHome({ matches = [], onOpenMatch }) {
           ))}
         </div>
 
-        {visibleMatches.length ? (
-          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {visibleMatches.map((match) => (
-              <MatchCard key={match.id} match={match} favorite={favorites.includes(match.id)} onFavorite={() => toggleFavorite(match.id)} onOpen={() => onOpenMatch(match.id)} />
+        {view === 'matches' && (
+          <>
+            <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter matches">
+              {FILTERS.map((item) => (
+                <button key={item.id} type="button" onClick={() => setFilter(item.id)} aria-pressed={filter === item.id} className={`shrink-0 rounded-full border px-3 py-2 text-[11px] font-bold transition ${filter === item.id ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200' : 'border-slate-800 bg-pitch-900 text-slate-400 hover:text-white'}`}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            {visibleMatches.length ? (
+              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                {visibleMatches.map((match) => (
+                  <MatchCard key={match.id} match={match} favorite={favorites.includes(match.id)} onFavorite={() => toggleFavorite(match.id)} onOpen={() => onOpenMatch(match.id)} />
+                ))}
+              </div>
+            ) : (
+              <div className="mt-4 rounded-2xl border border-dashed border-slate-800 p-10 text-center">
+                <Search className="mx-auto h-6 w-6 text-slate-600" />
+                <p className="mt-3 text-sm font-semibold text-slate-300">No matches found</p>
+                <p className="mt-1 text-xs text-slate-500">Try another search or switch the match filter.</p>
+                <button type="button" onClick={() => { setQuery(''); setFilter('all'); }} className="mt-3 text-xs font-bold text-emerald-300 hover:text-emerald-200">Clear filters</button>
+              </div>
+            )}
+          </>
+        )}
+
+        {view === 'teams' && (
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {teams.map((team) => (
+              <article key={team.id || team.shortName || team.name} className="rounded-2xl border border-slate-800 bg-pitch-900 p-4">
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl" aria-hidden="true">{team.flag || '🏏'}</span>
+                  <div className="min-w-0"><h3 className="truncate text-sm font-bold text-white">{team.name}</h3><p className="text-[10px] text-slate-500">{team.shortName || 'Team'}</p></div>
+                </div>
+                <div className="mt-4 flex justify-between text-xs text-slate-400"><span>{team.matchIds.length} fixture(s)</span><span>{team.liveCount} live</span></div>
+                <button type="button" onClick={() => onOpenMatch(team.matchIds[0])} className="mt-3 w-full rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-300">Open team fixture</button>
+              </article>
             ))}
+            {!teams.length && <p className="col-span-full py-10 text-center text-xs text-slate-500">No teams match this search.</p>}
           </div>
-        ) : (
-          <div className="mt-4 rounded-2xl border border-dashed border-slate-800 p-10 text-center">
-            <Search className="mx-auto h-6 w-6 text-slate-600" />
-            <p className="mt-3 text-sm font-semibold text-slate-300">No matches found</p>
-            <p className="mt-1 text-xs text-slate-500">Try another search or switch the match filter.</p>
-            <button type="button" onClick={() => { setQuery(''); setFilter('all'); }} className="mt-3 text-xs font-bold text-emerald-300 hover:text-emerald-200">Clear filters</button>
+        )}
+
+        {view === 'players' && (
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {players.map((player) => (
+              <article key={`${player.team.shortName || player.team.name}:${player.name}`} className="rounded-2xl border border-slate-800 bg-pitch-900 p-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-lg font-black text-emerald-300">{player.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</div>
+                  <div className="min-w-0"><h3 className="truncate text-sm font-bold text-white">{player.name}</h3><p className="text-[10px] text-slate-500">{player.team.name}</p></div>
+                </div>
+                <p className="mt-3 text-[10px] text-slate-500">Listed in {player.matchIds.length} match(es)</p>
+                <button type="button" onClick={() => onOpenMatch(player.matchIds[0])} className="mt-3 w-full rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-300">View match context</button>
+              </article>
+            ))}
+            {!players.length && <p className="col-span-full py-10 text-center text-xs text-slate-500">No players match this search.</p>}
           </div>
         )}
       </section>
