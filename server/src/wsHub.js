@@ -241,7 +241,11 @@ export function createWsHub({ server, db, pubsub }) {
         if (buffered.type === 'ball') {
           client.lastSentSeq = Number(buffered.seq);
         }
-        safeSend(ws, buffered._serialized || JSON.stringify(buffered));
+        safeSend(
+          ws,
+          buffered._serialized || JSON.stringify(buffered),
+          buffered.type === 'ball' ? () => { metrics.liveBallDeliveries += 1; } : null
+        );
       }
       client.liveBuffer = [];
       client.replaying = false;
