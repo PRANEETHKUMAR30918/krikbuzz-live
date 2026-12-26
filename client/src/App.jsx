@@ -26,12 +26,18 @@ import { OperationsPanel } from './components/OperationsPanel.jsx';
 import { MatchMoments } from './components/MatchMoments.jsx';
 import { MatchTimeline } from './components/MatchTimeline.jsx';
 import { MatchAnalytics } from './components/MatchAnalytics.jsx';
+import { CricketHome } from './components/CricketHome.jsx';
 
 export default function App() {
   const [matches, setMatches] = useState([]);
   const [selectedMatchId, setSelectedMatchId] = useState(() => {
     if (typeof window === 'undefined') return 'demo';
     return new URLSearchParams(window.location.search).get('match') || 'demo';
+  });
+  const [activePage, setActivePage] = useState(() => {
+    if (typeof window === 'undefined') return 'home';
+    const params = new URLSearchParams(window.location.search);
+    return params.get('page') === 'match' || params.has('match') ? 'match' : 'home';
   });
   const [match, setMatch] = useState(null);
   const [balls, setBalls] = useState([]);
@@ -366,12 +372,33 @@ export default function App() {
     }
   }
 
+  function navigateTo(page) {
+    setActivePage(page);
+    const url = new URL(window.location.href);
+    if (page === 'match') {
+      url.searchParams.set('page', 'match');
+      url.searchParams.set('match', selectedMatchId);
+    } else {
+      url.searchParams.delete('page');
+    }
+    window.history.replaceState({}, '', url);
+  }
+
+  function openMatch(matchId) {
+    setSelectedMatchId(matchId);
+    setActivePage('match');
+    const url = new URL(window.location.href);
+    url.searchParams.set('page', 'match');
+    url.searchParams.set('match', matchId);
+    window.history.replaceState({}, '', url);
+  }
+
   return (
     <div className="min-h-screen bg-pitch-950 text-slate-100 pb-20 lg:pb-8">
       <Header
         matches={matches}
         selectedMatchId={selectedMatchId}
-        onSelectMatch={setSelectedMatchId}
+        onSelectMatch={(id) => { setSelectedMatchId(id); navigateTo('match'); }}
         connectionState={connectionState}
         user={user}
         onOpenAuth={() => setAuthModalOpen(true)}
@@ -383,6 +410,16 @@ export default function App() {
         onToggleNotif={notif.toggle}
       />
 
+      <nav aria-label="Main navigation" className="sticky top-[53px] z-20 border-b border-slate-800/70 bg-pitch-950/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl gap-2 px-3 py-2 sm:px-4">
+          <button type="button" onClick={() => navigateTo('home')} aria-current={activePage === 'home' ? 'page' : undefined} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${activePage === 'home' ? 'bg-emerald-500/15 text-emerald-300' : 'text-slate-400 hover:text-white'}`}>Home</button>
+          <button type="button" onClick={() => navigateTo('match')} aria-current={activePage === 'match' ? 'page' : undefined} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${activePage === 'match' ? 'bg-emerald-500/15 text-emerald-300' : 'text-slate-400 hover:text-white'}`}>Match centre</button>
+        </div>
+      </nav>
+
+      {activePage === 'home' ? (
+        <CricketHome matches={matches} onOpenMatch={openMatch} />
+      ) : (
       <main className="mx-auto max-w-6xl px-3 pt-3 sm:px-4 sm:pt-4">
         {/* Offline / Replay notices */}
         {isOfflineCached && (
@@ -632,6 +669,7 @@ export default function App() {
           </div>
         )}
       </main>
+      )}
 
       {/* Mobile bottom navigation bar */}
       <nav
