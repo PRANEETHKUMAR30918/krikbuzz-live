@@ -42,8 +42,9 @@ The browser uses the same-origin API and WebSocket endpoints in production. Vite
 - `chat_messages`: persistent match chat entries.
 - `innings_summaries`: generated summary and three highlights per completed innings.
 - `fan_polls` / `fan_poll_votes`: current-cycle match poll, option totals and one-vote-per-user constraint.
+- `match_snapshots`: immutable scorecard checkpoints at completed-over and innings boundaries, keyed by match/cycle/sequence.
 
-The scorecard is derived from stored ball records. Legal-ball count, not raw delivery count, determines overs and run rate.
+The scorecard is derived from stored ball records. Legal-ball count, not raw delivery count, determines overs and run rate. Immutable match snapshots are written at completed-over boundaries and can be fetched for the current cycle through `/api/matches/:id/snapshots`.
 
 ## Realtime ordering and reconnect
 
