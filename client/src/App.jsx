@@ -31,6 +31,7 @@ import { CricketHome } from './components/CricketHome.jsx';
 import { TournamentManager } from './components/TournamentManager.jsx';
 import { UpcomingFixtures } from './components/UpcomingFixtures.jsx';
 import { FloatingLiveScore } from './components/FloatingLiveScore.jsx';
+import { PlayerComparison } from './components/PlayerComparison.jsx';
 
 export default function App() {
   const [matches, setMatches] = useState([]);
@@ -484,6 +485,7 @@ export default function App() {
 
               <MatchIntelligence data={intelligence} loading={!intelligence && Boolean(match)} />
               <MatchAnalytics balls={balls} match={match} analytics={analytics} />
+              <PlayerComparison match={match} />
               <FanPollPanel
                 poll={poll}
                 user={user}
