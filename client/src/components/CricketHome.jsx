@@ -243,7 +243,7 @@ export function CricketHome({ matches = [], onOpenMatch }) {
 
         {view === 'teams' && (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {teams.map((team) => (
+            {teams.filter((team) => directoryFilter !== 'following' || favoriteTeams.includes(team.shortName || team.name)).map((team) => (
               <article key={team.id || team.shortName || team.name} className="rounded-2xl border border-slate-800 bg-pitch-900 p-4">
                 <div className="flex items-center gap-3">
                   <span className="text-3xl" aria-hidden="true">{team.flag || '🏏'}</span>
@@ -262,7 +262,7 @@ export function CricketHome({ matches = [], onOpenMatch }) {
 
         {view === 'players' && (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {players.map((player) => (
+            {players.filter((player) => directoryFilter !== 'following' || favoritePlayers.includes(`${player.team.shortName || player.team.name}:${player.name}`)).map((player) => (
               <article key={`${player.team.shortName || player.team.name}:${player.name}`} className="rounded-2xl border border-slate-800 bg-pitch-900 p-4">
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-lg font-black text-emerald-300">{player.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</div>
