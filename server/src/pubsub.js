@@ -139,9 +139,11 @@ export async function createPubSub(config) {
     return {
       mode: 'memory',
       instanceId,
-      async checkRateLimit(key, { max, windowMs }) {
-        return localRateCheck(key, max, windowMs);
+      async checkRateLimit(key, { max, windowMs, namespace = 'chat' }) {
+        return localRateCheck(`${namespace}:${key}`, max, windowMs);
       },
+      async acquireLease(name, owner, ttlMs) { return acquireLocalLease(name, owner, ttlMs); },
+      async releaseLease(name, owner) { return releaseLocalLease(name, owner); },
       async publish(channel, payload) {
         localEmitter.emit(channel, payload);
       },
