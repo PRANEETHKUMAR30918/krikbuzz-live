@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
  */
 export function useMatchSocket({
   matchId,
+  enabled = false,
+  initialSeq = null,
   onSnapshot,
   onBall,
   onCommentaryUpdate,
@@ -32,23 +34,26 @@ export function useMatchSocket({
   };
 
   useEffect(() => {
-    if (!matchId) return;
+    if (
+      !matchId ||
+      !enabled ||
+      !Number.isSafeInteger(initialSeq) ||
+      initialSeq < 0
+    ) return;
 
     let closedByUser = false;
     let ws = null;
     let reconnectTimer = null;
     let attempt = 0;
     let hasConnectedOnce = false;
-    lastSeqRef.current = 0;
+    lastSeqRef.current = initialSeq;
 
     function buildWsUrl() {
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const base = `${proto}//${window.location.host}/ws?matchId=${encodeURIComponent(matchId)}`;
-      // On reconnect, request every missed ball strictly after lastSeqRef
-      if (hasConnectedOnce && lastSeqRef.current > 0) {
-        return `${base}&since=${lastSeqRef.current}`;
-      }
-      return base;
+      // Always send the bootstrap cursor, including zero. This closes the
+      // initial-load race as well as preserving reconnect replay semantics.
+      return `${base}&since=${lastSeqRef.current}`;
     }
 
     function connect() {
@@ -151,7 +156,7 @@ export function useMatchSocket({
       clearTimeout(reconnectTimer);
       if (ws) ws.close();
     };
-  }, [matchId]);
+  }, [matchId, enabled, initialSeq]);
 
   return { connectionState, replayedCount, lastSeqRef };
 }
