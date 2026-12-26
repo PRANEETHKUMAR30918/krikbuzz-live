@@ -376,6 +376,39 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
   });
 
   // -------------------------------------------------------
+  // Fan Match Polls
+  // -------------------------------------------------------
+  app.get('/api/matches/:id/poll', optionalAuth, (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    return res.json({ poll: db.getActivePoll(match.id, req.user?.id || null) });
+  });
+
+  app.post('/api/matches/:id/poll/vote', requireAuth, async (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const { optionIndex } = req.body || {};
+    if (!Number.isInteger(optionIndex)) {
+      return res.status(400).json({ error: 'optionIndex must be an integer' });
+    }
+    const poll = db.getActivePoll(match.id, req.user.id);
+    if (!poll) return res.status(404).json({ error: 'No active poll for this match' });
+    if (poll.myVote !== null) return res.status(409).json({ error: 'You have already voted in this poll' });
+    try {
+      const updated = db.castPollVote({ pollId: poll.id, userId: req.user.id, optionIndex });
+      await wsHub.broadcast({ type: 'poll_update', matchId: match.id, poll: updated });
+      return res.status(201).json({ poll: updated });
+    } catch (err) {
+      if (err.code === 'INVALID_OPTION') return res.status(400).json({ error: err.message });
+      if (err.code === 'POLL_CLOSED') return res.status(409).json({ error: err.message });
+      if (String(err.message).includes('UNIQUE constraint')) {
+        return res.status(409).json({ error: 'You have already voted in this poll' });
+      }
+      throw err;
+    }
+  });
+
+  // -------------------------------------------------------
   // Fan Chat (M5)
   // -------------------------------------------------------
   app.get('/api/matches/:id/chat', (req, res) => {
