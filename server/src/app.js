@@ -163,7 +163,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
   // -------------------------------------------------------
   // Auth (M1)
   // -------------------------------------------------------
-  app.post('/api/auth/signup', (req, res) => {
+  app.post('/api/auth/signup', async (req, res) => {
     const { email, password, name } = req.body || {};
 
     if (
@@ -206,7 +206,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     return res.status(201).json({ token, user });
   });
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', async (req, res) => {
     const { email, password } = req.body || {};
     if (
       typeof email !== 'string' ||
