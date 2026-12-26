@@ -38,6 +38,7 @@ export default function App() {
   const [chatMessages, setChatMessages] = useState([]);
   const [inningsSummaries, setInningsSummaries] = useState([]);
   const [intelligence, setIntelligence] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
   const [poll, setPoll] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -142,6 +143,27 @@ export default function App() {
       cancelled = true;
     };
   }, [selectedMatchId]);
+
+  // Load complete server-side analytics (the live feed intentionally retains
+  // only a small recent window for fast rendering).
+  useEffect(() => {
+    let cancelled = false;
+    if (!selectedMatchId || !match) {
+      setAnalytics(null);
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      api.getAnalytics(selectedMatchId)
+        .then((result) => {
+          if (!cancelled && result.cycle === match.cycle) setAnalytics(result.analytics);
+        })
+        .catch(() => { if (!cancelled) setAnalytics(null); });
+    }, 700);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [selectedMatchId, match?.lastSeq, match?.cycle]);
 
   // Refresh transparent chase intelligence when the score changes.
   useEffect(() => {
@@ -396,7 +418,7 @@ export default function App() {
               )}
 
               <MatchIntelligence data={intelligence} loading={!intelligence && Boolean(match)} />
-              <MatchAnalytics balls={balls} match={match} />
+              <MatchAnalytics balls={balls} match={match} analytics={analytics} />
               <FanPollPanel
                 poll={poll}
                 user={user}
