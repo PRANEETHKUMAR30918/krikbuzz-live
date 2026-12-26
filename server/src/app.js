@@ -82,6 +82,12 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
     res.json({ status: 'ok' });
   });
 
+  app.get('/api/admin/matches/:id/integrity', requireAuth, requireRole('admin'), (req, res) => {
+    const report = db.getBallSequenceIntegrity(req.params.id);
+    if (!report) return res.status(404).json({ error: 'Match not found' });
+    return res.json(report);
+  });
+
   // Admin-only operational telemetry. Never expose connection topology or
   // process details through the public health endpoint.
   app.get('/api/admin/operations', requireAuth, requireRole('admin'), (_req, res) => {
