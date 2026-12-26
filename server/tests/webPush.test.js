@@ -82,7 +82,7 @@ test('Web Push encrypts payloads with the subscription ECDH key and aes128gcm re
     endpoint: 'https://push.example.test/send/abc',
     keys: { p256dh: client.getPublicKey().toString('base64url'), auth: auth.toString('base64url') },
   };
-  const expected = { title: 'WICKET!', body: 'A Batter is out!' };
+  const expected = { title: 'WICKET! · India vs Australia', body: 'A Batter is out!' };
   let captured;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (_url, options) => {
