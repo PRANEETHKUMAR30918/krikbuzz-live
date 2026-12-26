@@ -32,6 +32,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **Full-feed match analytics:** server-derived Manhattan, worm, partnership, run-rate progression, scoring distribution, boundary and extras aggregates. Analytics are not truncated to the last 120 client-side feed entries.
 - **AI transparency:** admin telemetry reports remote requests/failures, validated commentary, deterministic fallbacks, grounded refusals and aggregate latency.
 - **Redis coordination:** cross-instance WebSocket fan-out, atomic chat/authentication rate limits, and a renewable simulator leader lease. Shared database persistence is still required for safe multi-instance deployment.
+- **Redis coordination:** cross-instance WebSocket fan-out, atomic chat/authentication rate limits, and a renewable simulator leader lease. Shared database persistence is still required for safe multi-instance deployment.
 - Optional Redis Pub/Sub adapter for cross-process event fan-out (not a substitute for shared persistence).
 - **Match intelligence:** transparent deterministic chase-probability heuristic and next-over what-if scenarios, explicitly labelled uncalibrated.
 - **Fan polls:** persistent match polls with one vote per authenticated account and live WebSocket result updates.
