@@ -117,6 +117,8 @@ test('security: operations telemetry is admin-only and reports realtime counters
   assert.equal(typeof result.data.ai.metrics.commentaryFallbacks, 'number');
   assert.equal(typeof result.data.ai.metrics.askRefusals, 'number');
   assert.equal(result.data.push.enabled, false);
+  assert.equal(typeof result.data.push.metrics.attempts, 'number');
+  assert.equal(typeof result.data.push.metrics.delivered, 'number');
   assert.equal(result.data.scaling.multiInstanceReady, false);
 });
 
