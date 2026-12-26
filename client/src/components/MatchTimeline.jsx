@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Clock3 } from 'lucide-react';
 import { api } from '../api.js';
 
-export function MatchTimeline({ matchId, cycle }) {
+export function MatchTimeline({ matchId, cycle, lastSeq }) {
   const [snapshots, setSnapshots] = useState([]);
   useEffect(() => {
     let cancelled = false;
@@ -10,7 +10,7 @@ export function MatchTimeline({ matchId, cycle }) {
       .then((result) => { if (!cancelled) setSnapshots(result.snapshots || []); })
       .catch(() => { if (!cancelled) setSnapshots([]); });
     return () => { cancelled = true; };
-  }, [matchId, cycle]);
+  }, [matchId, cycle, lastSeq]);
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-pitch-900 p-4 space-y-3" aria-label="Match timeline checkpoints">
