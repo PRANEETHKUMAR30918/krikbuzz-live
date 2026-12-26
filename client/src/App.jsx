@@ -25,6 +25,7 @@ import { FanPollPanel } from './components/FanPollPanel.jsx';
 import { OperationsPanel } from './components/OperationsPanel.jsx';
 import { MatchMoments } from './components/MatchMoments.jsx';
 import { MatchTimeline } from './components/MatchTimeline.jsx';
+import { MatchAnalytics } from './components/MatchAnalytics.jsx';
 
 export default function App() {
   const [matches, setMatches] = useState([]);
@@ -395,6 +396,7 @@ export default function App() {
               )}
 
               <MatchIntelligence data={intelligence} loading={!intelligence && Boolean(match)} />
+              <MatchAnalytics balls={balls} match={match} />
               <FanPollPanel
                 poll={poll}
                 user={user}
