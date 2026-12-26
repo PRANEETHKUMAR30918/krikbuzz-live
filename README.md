@@ -22,7 +22,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 ### Additional capabilities
 
 - **Cricket discovery homepage:** searchable match cards, live/upcoming/results filters, locally persisted followed matches, responsive Home/Match Centre navigation, public upcoming-fixture cards, and a floating live-score shortcut.
-- **Team and player directories:** discover teams and listed squad members from available match metadata, with links back to relevant match context. These directories do not fabricate career statistics or tournament records.
+- **Team and player directories:** discover teams and listed squad members from available match metadata, follow teams/players locally, filter to followed profiles, and open relevant match context. These directories do not fabricate career statistics or tournament records.
 - **Tournament and fixture administration:** administrators can create competitions, publish team-versus-team fixtures with venue and scheduled time, and update tournament/fixture lifecycle status. Public visitors can browse published schedules. Fixtures remain schedule records until explicitly connected to a separately managed match; no live score is invented for an unlinked fixture.
 
 - AI-generated innings summaries with three highlights (with deterministic fallback).
