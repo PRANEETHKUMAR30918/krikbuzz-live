@@ -347,6 +347,13 @@ export function createSimulator({ db, wsHub, aiService, config }) {
     const overJustFinished =
       overRecord && (overRecord.completed || updatedInningsSc.isComplete);
     if (overJustFinished) {
+      db.saveMatchSnapshot({
+        matchId,
+        cycle: updatedMatch.cycle,
+        seq: savedBall.seq,
+        innings: activeInnings,
+        state: updatedState,
+      });
       const settled = settleOverPredictions({
         db,
         matchId,
