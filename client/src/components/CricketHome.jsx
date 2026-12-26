@@ -91,7 +91,7 @@ export function CricketHome({ matches = [], onOpenMatch }) {
     return matches.filter((match) => {
       const status = match.status === 'live' ? 'live' : match.status === 'completed' ? 'completed' : 'upcoming';
       const matchesFilter = filter === 'all' || (filter === 'favorites' ? favorites.includes(match.id) : filter === status);
-      const haystack = [match.title, match.format, match.venue, match.teamA?.name, match.teamA?.shortName, match.teamB?.name, match.teamB?.shortName].filter(Boolean).join(' ').toLowerCase();
+      const haystack = [match.title, match.format, match.venue, match.teamA?.name, match.teamA?.shortName, ...(match.teamA?.players || []), match.teamB?.name, match.teamB?.shortName, ...(match.teamB?.players || [])].filter(Boolean).join(' ').toLowerCase();
       return matchesFilter && (!normalized || haystack.includes(normalized));
     }).sort((a, b) => {
       const rank = { live: 0, paused: 1, completed: 2 };
