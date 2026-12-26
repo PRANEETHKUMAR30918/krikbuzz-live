@@ -96,3 +96,23 @@ export function buildMatchAnalytics(balls = []) {
     source: 'stored-ball-by-ball',
   };
 }
+
+/**
+ * Limited-overs net run rate. An all-out innings is charged the full
+ * scheduled quota, while a successful chase uses the balls actually faced.
+ */
+export function calculateNetRunRate({
+  runsScored = 0,
+  ballsFaced = 0,
+  runsConceded = 0,
+  ballsBowled = 0,
+} = {}) {
+  const values = [runsScored, ballsFaced, runsConceded, ballsBowled].map(Number);
+  if (values.some((value) => !Number.isFinite(value) || value < 0)) {
+    throw new RangeError('Net run rate inputs must be finite, non-negative numbers');
+  }
+  if (values[1] === 0 || values[3] === 0) return 0;
+  const rateFor = values[0] / (values[1] / 6);
+  const rateAgainst = values[2] / (values[3] / 6);
+  return Number((rateFor - rateAgainst).toFixed(3));
+}
