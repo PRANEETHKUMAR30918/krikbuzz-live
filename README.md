@@ -29,6 +29,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **Wicket alerts:** foreground browser notifications plus optional authenticated background Web Push using VAPID and encrypted `aes128gcm` payloads. Background push requires HTTPS and server-side VAPID keys.
 - Offline PWA shell and cached match/ball data.
 - Voice input for Ask the Match (English/Hindi where browser speech recognition supports them) and spoken answers through browser speech synthesis.
+- **Match-day sound effects:** optional, locally generated boundary and wicket tones with an accessible on/off control; audio never blocks scoring or WebSocket updates.
 - **Full-feed match analytics:** server-derived Manhattan, worm, partnership, run-rate progression, scoring distribution, boundary and extras aggregates. Analytics are not truncated to the last 120 client-side feed entries.
 - **AI transparency:** admin telemetry reports remote requests/failures, validated commentary, deterministic fallbacks, grounded refusals and aggregate latency.
 - **Redis coordination:** cross-instance WebSocket fan-out, atomic chat/authentication rate limits, and a renewable simulator leader lease. Shared database persistence is still required for safe multi-instance deployment.
