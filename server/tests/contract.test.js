@@ -111,6 +111,9 @@ test('security: operations telemetry is admin-only and reports realtime counters
   assert.equal(typeof result.data.realtime.connectedClients, 'number');
   assert.equal(typeof result.data.realtime.ballBroadcasts, 'number');
   assert.equal(typeof result.data.runtime.memory.rssBytes, 'number');
+  assert.equal(typeof result.data.ai.provider, 'string');
+  assert.equal(typeof result.data.ai.remoteEnabled, 'boolean');
+  assert.equal(result.data.scaling.multiInstanceReady, false);
 });
 
 test('security: match integrity report is admin-only and validates sequence continuity', async () => {
