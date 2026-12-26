@@ -30,6 +30,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **Fan polls:** persistent match polls with one vote per authenticated account and live WebSocket result updates.
 - **Fan achievements:** leaderboard badges for active participation, exact predictions, consistency and first place.
 - **Shareable moments:** boundary and wicket highlights derived from recorded deliveries, with native share / clipboard support.
+- **Over checkpoints:** immutable score snapshots are persisted at completed-over and innings boundaries for timeline hydration.
 - **Operations dashboard:** admin-only process, WebSocket delivery, replay and error counters plus ball-sequence/database integrity checks.
 
 **Scaling note:** Redis Pub/Sub alone does not make SQLite a shared multi-instance database, elect a single simulator, or distribute chat rate limits. G1 should not be described as production-ready horizontal scaling until persistence is migrated to a shared database such as PostgreSQL and distributed coordination/rate limiting is added. See [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -133,6 +134,7 @@ The contract suite includes auth/role checks, prediction scoring and locking, ch
 | GET | `/api/matches/:id/poll` | Current-cycle fan poll and vote totals |
 | POST | `/api/matches/:id/poll/vote` | Vote with `{ optionIndex }` (one vote per account) |
 | GET | `/api/matches/:id/moments` | Shareable boundaries and wicket moments |
+| GET | `/api/matches/:id/snapshots` | Persisted over-boundary score snapshots |
 | GET | `/api/admin/operations` | Admin-only runtime and WebSocket telemetry |
 | GET | `/api/admin/matches/:id/integrity` | Admin-only database and ball-sequence integrity report |
 | POST | `/api/matches/:id/chat` | Send `{ text }` |
