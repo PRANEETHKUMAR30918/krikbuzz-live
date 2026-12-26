@@ -9,13 +9,17 @@ const FILTERS = [
   { id: 'favorites', label: 'Following' },
 ];
 
-function readFavorites() {
+function readSavedIds(key) {
   try {
-    const value = JSON.parse(localStorage.getItem('krikbuzz_favorite_matches') || '[]');
+    const value = JSON.parse(localStorage.getItem(key) || '[]');
     return Array.isArray(value) ? value.filter((id) => typeof id === 'string') : [];
   } catch {
     return [];
   }
+}
+
+function readFavorites() {
+  return readSavedIds('krikbuzz_favorite_matches');
 }
 
 function MatchCard({ match, favorite, onFavorite, onOpen }) {
@@ -76,12 +80,20 @@ export function CricketHome({ matches = [], onOpenMatch }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [view, setView] = useState('matches');
-  const [favorites, setFavorites] = useState(readFavorites);
+  const [favorites, setFavorites] = useState(readFavorites);\n  const [favoriteTeams, setFavoriteTeams] = useState(() => readSavedIds('krikbuzz_favorite_teams'));\n  const [favoritePlayers, setFavoritePlayers] = useState(() => readSavedIds('krikbuzz_favorite_players'));\n  const [directoryFilter, setDirectoryFilter] = useState('all');
 
   function toggleFavorite(id) {
     setFavorites((current) => {
       const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
       try { localStorage.setItem('krikbuzz_favorite_matches', JSON.stringify(next)); } catch { /* storage is optional */ }
+      return next;
+    });
+  }
+
+  function toggleSavedId(storageKey, setter, id) {
+    setter((current) => {
+      const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
+      try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* storage is optional */ }
       return next;
     });
   }
@@ -189,6 +201,12 @@ export function CricketHome({ matches = [], onOpenMatch }) {
           ))}
         </div>
 
+        {view !== 'matches' && (
+          <div className="mt-4 flex gap-2" role="group" aria-label="Filter directory">
+            <button type="button" onClick={() => setDirectoryFilter('all')} aria-pressed={directoryFilter === 'all'} className={`rounded-full border px-3 py-2 text-[11px] font-bold ${directoryFilter === 'all' ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200' : 'border-slate-800 bg-pitch-900 text-slate-400'}`}>All</button>
+            <button type="button" onClick={() => setDirectoryFilter('following')} aria-pressed={directoryFilter === 'following'} className={`rounded-full border px-3 py-2 text-[11px] font-bold ${directoryFilter === 'following' ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200' : 'border-slate-800 bg-pitch-900 text-slate-400'}`}>Following</button>
+          </div>
+        )}
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter matches">
           {FILTERS.map((item) => (
             <button key={item.id} type="button" onClick={() => setFilter(item.id)} aria-pressed={filter === item.id} className={`shrink-0 rounded-full border px-3 py-2 text-[11px] font-bold transition ${filter === item.id ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200' : 'border-slate-800 bg-pitch-900 text-slate-400 hover:text-white'}`}>
@@ -232,7 +250,10 @@ export function CricketHome({ matches = [], onOpenMatch }) {
                   <div className="min-w-0"><h3 className="truncate text-sm font-bold text-white">{team.name}</h3><p className="text-[10px] text-slate-500">{team.shortName || 'Team'}</p></div>
                 </div>
                 <div className="mt-4 flex justify-between text-xs text-slate-400"><span>{team.matchIds.length} fixture(s)</span><span>{team.liveCount} live</span></div>
-                <button type="button" onClick={() => onOpenMatch(team.matchIds[0])} className="mt-3 w-full rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-300">Open team fixture</button>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" onClick={() => onOpenMatch(team.matchIds[0])} className="flex-1 rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-300">Open team fixture</button>
+                  <button type="button" onClick={() => toggleSavedId('krikbuzz_favorite_teams', setFavoriteTeams, team.shortName || team.name)} aria-pressed={favoriteTeams.includes(team.shortName || team.name)} aria-label={favoriteTeams.includes(team.shortName || team.name) ? 'Unfollow team' : 'Follow team'} className="rounded-lg border border-slate-700 p-2 text-rose-300"><Heart className="h-4 w-4" fill={favoriteTeams.includes(team.shortName || team.name) ? 'currentColor' : 'none'} /></button>
+                </div>
               </article>
             ))}
             {!teams.length && <p className="col-span-full py-10 text-center text-xs text-slate-500">No teams match this search.</p>}
@@ -254,7 +275,10 @@ export function CricketHome({ matches = [], onOpenMatch }) {
                   <div><p className="font-mono text-sm font-bold text-white">{player.legalBalls ? (player.conceded / (player.legalBalls / 6)).toFixed(1) : '—'}</p><p className="text-[9px] uppercase text-slate-500">Econ</p></div>
                 </div>
                 <p className="mt-2 text-[10px] text-slate-500">Aggregated from available match scorecards · {player.matchIds.length} listed match(es)</p>
-                <button type="button" onClick={() => onOpenMatch(player.matchIds[0])} className="mt-3 w-full rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-300">View match context</button>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" onClick={() => onOpenMatch(player.matchIds[0])} className="flex-1 rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-300">View match context</button>
+                  <button type="button" onClick={() => toggleSavedId('krikbuzz_favorite_players', setFavoritePlayers, `${player.team.shortName || player.team.name}:${player.name}`)} aria-pressed={favoritePlayers.includes(`${player.team.shortName || player.team.name}:${player.name}`)} aria-label={favoritePlayers.includes(`${player.team.shortName || player.team.name}:${player.name}`) ? 'Unfollow player' : 'Follow player'} className="rounded-lg border border-slate-700 p-2 text-rose-300"><Heart className="h-4 w-4" fill={favoritePlayers.includes(`${player.team.shortName || player.team.name}:${player.name}`) ? 'currentColor' : 'none'} /></button>
+                </div>
               </article>
             ))}
             {!players.length && <p className="col-span-full py-10 text-center text-xs text-slate-500">No players match this search.</p>}
