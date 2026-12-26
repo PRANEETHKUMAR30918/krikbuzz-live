@@ -324,6 +324,7 @@ test('production configuration validates effective values, not only process envi
     fanEmail: 'fan@example.com',
     fanPassword: 'unique-fan-password-456',
     corsOrigin: 'https://app.example.com',
+    geminiApiKey: 'production-test-provider-key',
   };
 
   assert.doesNotThrow(() => loadConfig(safeProduction));
@@ -342,6 +343,10 @@ test('production configuration validates effective values, not only process envi
   assert.throws(
     () => loadConfig({ ...safeProduction, adminEmail: 'not-an-email' }),
     /Unsafe production configuration/
+  );
+  assert.throws(
+    () => loadConfig({ ...safeProduction, geminiApiKey: '', aiProvider: 'grounded-local' }),
+    /AI provider API key/
   );
 });
 
