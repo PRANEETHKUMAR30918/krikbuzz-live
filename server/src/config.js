@@ -39,6 +39,9 @@ export function loadConfig(overrides = {}) {
     openaiBaseUrl: (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, ''),
     openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
     llmTimeoutMs: Number(process.env.LLM_TIMEOUT_MS || 4500),
+    vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '',
+    vapidPrivateKey: process.env.VAPID_PRIVATE_KEY || '',
+    vapidSubject: process.env.VAPID_SUBJECT || '',
     ...overrides,
   };
 
