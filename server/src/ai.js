@@ -594,7 +594,10 @@ export function createAIService(config) {
 
   async function askMatch(question, facts) {
     const local = answerQuestionGrounded(question, facts);
-    if (!local.refused || !hasRemoteLLM) return { ...local, provider: 'grounded-local' };
+    // Never send explicitly out-of-scope requests to a model, even for normalization.
+    if (!local.refused || !hasRemoteLLM || OUT_OF_SCOPE_PATTERNS.some((rx) => rx.test(question))) {
+      return { ...local, provider: 'grounded-local' };
+    }
     try {
       const players = [...facts.innings1.batting, ...facts.innings1.bowling, ...facts.innings2.batting, ...facts.innings2.bowling].map((p)=>p.name).filter(Boolean);
       const raw = await callLLM({
