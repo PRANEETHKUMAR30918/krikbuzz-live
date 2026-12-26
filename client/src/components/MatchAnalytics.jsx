@@ -43,15 +43,20 @@ function WormChart({ data = [] }) {
   const width = 620, height = 190, left = 30, top = 12;
   const plotW = width - left - 12, plotH = height - 38;
   const max = Math.max(1, ...data.map((d) => d.score));
-  const points = data.map((d, i) => `${left + (i / Math.max(1, data.length - 1)) * plotW},${top + plotH - (d.score / max) * plotH}`).join(' ');
+  const innings = [...new Set(data.map((d) => d.innings))].sort();
+  const colors = { 1: '#38bdf8', 2: '#34d399' };
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Cumulative runs after each delivery" className="w-full">
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Cumulative runs after each delivery, separated by innings" className="w-full">
       {[0, 0.5, 1].map((fraction) => {
         const y = top + plotH * fraction;
         return <g key={fraction}><line x1={left} y1={y} x2={width - 8} y2={y} stroke="#334155" strokeDasharray="3 4" /><text x={left - 7} y={y + 4} textAnchor="end" fill="#94a3b8" fontSize="10">{Math.round(max * (1 - fraction))}</text></g>;
       })}
-      <polyline points={points} fill="none" stroke="#38bdf8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      <text x={left} y={height - 8} fill="#94a3b8" fontSize="10">Start</text>
+      {innings.map((inn) => {
+        const series = data.filter((d) => d.innings === inn);
+        const points = series.map((d, i) => `${left + (i / Math.max(1, series.length - 1)) * plotW},${top + plotH - (d.score / max) * plotH}`).join(' ');
+        return <polyline key={inn} points={points} fill="none" stroke={colors[inn] || '#38bdf8'} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />;
+      })}
+      <text x={left} y={height - 8} fill="#94a3b8" fontSize="10">Start of innings</text>
       <text x={width - 8} y={height - 8} textAnchor="end" fill="#94a3b8" fontSize="10">Latest delivery</text>
     </svg>
   );
@@ -62,12 +67,19 @@ function RunRateChart({ data = [] }) {
   const width = 620, height = 160, left = 32, top = 12;
   const plotW = width - left - 12, plotH = height - 34;
   const max = Math.max(1, ...data.map((d) => d.runRate));
-  const points = data.map((d, i) => `${left + (i / Math.max(1, data.length - 1)) * plotW},${top + plotH - (d.runRate / max) * plotH}`).join(' ');
+  const innings = [...new Set(data.map((d) => d.innings))].sort();
+  const colors = { 1: '#38bdf8', 2: '#34d399' };
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Run rate progression by over" className="w-full">
-      <polyline points={points} fill="none" stroke="#fbbf24" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      {data.map((d, i) => <circle key={`${d.innings}-${d.over}`} cx={left + (i / Math.max(1, data.length - 1)) * plotW} cy={top + plotH - (d.runRate / max) * plotH} r="3" fill="#fbbf24" />)}
-      <text x={left} y={height - 7} fill="#94a3b8" fontSize="10">Over 1</text>
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Run rate progression by over, separated by innings" className="w-full">
+      {innings.map((inn) => {
+        const series = data.filter((d) => d.innings === inn);
+        const points = series.map((d, i) => `${left + (i / Math.max(1, series.length - 1)) * plotW},${top + plotH - (d.runRate / max) * plotH}`).join(' ');
+        return <g key={inn}>
+          <polyline points={points} fill="none" stroke={colors[inn] || '#38bdf8'} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          {series.map((d, i) => <circle key={d.over} cx={left + (i / Math.max(1, series.length - 1)) * plotW} cy={top + plotH - (d.runRate / max) * plotH} r="3" fill={colors[inn] || '#38bdf8'} />)}
+        </g>;
+      })}
+      <text x={left} y={height - 7} fill="#94a3b8" fontSize="10">Start of innings</text>
       <text x={width - 8} y={height - 7} textAnchor="end" fill="#94a3b8" fontSize="10">Latest over</text>
     </svg>
   );
