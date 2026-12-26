@@ -623,8 +623,15 @@ export function createAIService(config) {
         const parsed = JSON.parse(cleaned);
         if (
           typeof parsed.summary === 'string' &&
+          parsed.summary.trim().length > 0 &&
+          parsed.summary.length <= 500 &&
           Array.isArray(parsed.highlights) &&
-          parsed.highlights.length === 3
+          parsed.highlights.length === 3 &&
+          parsed.highlights.every((highlight) =>
+            typeof highlight === 'string' &&
+            highlight.trim().length > 0 &&
+            highlight.length <= 240
+          )
         ) {
           const check = verifyNumericGrounding(
             `${parsed.summary} ${parsed.highlights.join(' ')}`,
