@@ -462,6 +462,18 @@ function sameNumericReferences(a, b) {
   return JSON.stringify(extractNumbers(a).sort((x,y)=>x-y)) === JSON.stringify(extractNumbers(b).sort((x,y)=>x-y));
 }
 
+
+export function validateInningsSummary(summary, highlights, teamName, scorecard) {
+  const text = [summary, ...(highlights || [])].join(' ');
+  if (typeof summary !== 'string' || !Array.isArray(highlights) || highlights.length !== 3) return { valid: false, reason: 'shape' };
+  if (!text.toLowerCase().includes(String(teamName).toLowerCase())) return { valid: false, reason: 'team-missing' };
+  const allowed = new Set(extractNumbers(JSON.stringify({ teamName, scorecard })));
+  const unsupported = extractNumbers(text).filter((n) => !allowed.has(n));
+  if (unsupported.length) return { valid: false, reason: 'unsupported-number', unsupported };
+  if (/\b(won by|beat|defeated|victory|lost by|chased successfully)\b/i.test(text)) return { valid: false, reason: 'unsupported-result-claim' };
+  return { valid: true };
+}
+
 export function createAIService(config) {
   const hasRemoteLLM = config.aiProvider !== 'grounded-local';
 
@@ -639,11 +651,8 @@ export function createAIService(config) {
             highlight.length <= 240
           )
         ) {
-          const check = verifyNumericGrounding(
-            `${parsed.summary} ${parsed.highlights.join(' ')}`,
-            { scorecard, teamName }
-          );
-          if (check.grounded) {
+          const check = validateInningsSummary(parsed.summary, parsed.highlights, teamName, scorecard);
+          if (check.valid) {
             return {
               scoreLine: local.scoreLine,
               summary: parsed.summary,
