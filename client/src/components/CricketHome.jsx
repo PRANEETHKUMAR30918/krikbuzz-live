@@ -120,8 +120,24 @@ export function CricketHome({ matches = [], onOpenMatch }) {
       [match.teamA, match.teamB].filter(Boolean).forEach((team) => {
         (team.players || []).forEach((name) => {
           const key = `${team.shortName || team.name}:${name}`;
-          const current = index.get(key) || { name, team, matchIds: [] };
+          const current = index.get(key) || { name, team, matchIds: [], runs: 0, balls: 0, fours: 0, sixes: 0, wickets: 0, conceded: 0, legalBalls: 0 };
           current.matchIds = [...new Set([...current.matchIds, match.id])];
+          for (const innings of [match.innings1, match.innings2].filter(Boolean)) {
+            const batting = (innings.batting || []).find((row) => row.name === name);
+            if (batting) {
+              current.runs += Number(batting.runs || 0);
+              current.balls += Number(batting.balls || 0);
+              current.fours += Number(batting.fours || 0);
+              current.sixes += Number(batting.sixes || 0);
+            }
+            const bowling = (innings.bowling || []).find((row) => row.name === name);
+            if (bowling) {
+              current.wickets += Number(bowling.wickets || 0);
+              current.conceded += Number(bowling.runs || 0);
+              const [overs = '0', balls = '0'] = String(bowling.overs || '0.0').split('.');
+              current.legalBalls += Number(overs) * 6 + Number(balls);
+            }
+          }
           index.set(key, current);
         });
       });
@@ -231,7 +247,13 @@ export function CricketHome({ matches = [], onOpenMatch }) {
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-lg font-black text-emerald-300">{player.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</div>
                   <div className="min-w-0"><h3 className="truncate text-sm font-bold text-white">{player.name}</h3><p className="text-[10px] text-slate-500">{player.team.name}</p></div>
                 </div>
-                <p className="mt-3 text-[10px] text-slate-500">Listed in {player.matchIds.length} match(es)</p>
+                <div className="mt-3 grid grid-cols-4 gap-2 rounded-xl bg-slate-950/60 p-2 text-center">
+                  <div><p className="font-mono text-sm font-bold text-white">{player.runs}</p><p className="text-[9px] uppercase text-slate-500">Runs</p></div>
+                  <div><p className="font-mono text-sm font-bold text-white">{player.wickets}</p><p className="text-[9px] uppercase text-slate-500">Wkts</p></div>
+                  <div><p className="font-mono text-sm font-bold text-white">{player.balls ? ((player.runs / player.balls) * 100).toFixed(0) : '—'}</p><p className="text-[9px] uppercase text-slate-500">SR</p></div>
+                  <div><p className="font-mono text-sm font-bold text-white">{player.legalBalls ? (player.conceded / (player.legalBalls / 6)).toFixed(1) : '—'}</p><p className="text-[9px] uppercase text-slate-500">Econ</p></div>
+                </div>
+                <p className="mt-2 text-[10px] text-slate-500">Aggregated from available match scorecards · {player.matchIds.length} listed match(es)</p>
                 <button type="button" onClick={() => onOpenMatch(player.matchIds[0])} className="mt-3 w-full rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-300">View match context</button>
               </article>
             ))}
