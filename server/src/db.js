@@ -122,6 +122,28 @@ export function createDatabase(config) {
       FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
       UNIQUE(match_id, cycle, innings)
     );
+
+    CREATE TABLE IF NOT EXISTS fan_polls (
+      id TEXT PRIMARY KEY,
+      match_id TEXT NOT NULL,
+      cycle INTEGER NOT NULL,
+      question TEXT NOT NULL,
+      options_json TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'closed')),
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS fan_poll_votes (
+      id TEXT PRIMARY KEY,
+      poll_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      option_index INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (poll_id) REFERENCES fan_polls(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE(poll_id, user_id)
+    );
   `);
 
   function seed() {
@@ -284,6 +306,26 @@ export function createDatabase(config) {
   }
 
   seed();
+
+  // Seed one simple, match-specific fan poll without requiring manual setup.
+  for (const match of db.prepare('SELECT id, cycle, team_a_json, team_b_json FROM matches').all()) {
+    const exists = db.prepare("SELECT id FROM fan_polls WHERE match_id = ? AND cycle = ? AND status = 'active'").get(match.id, match.cycle);
+    if (!exists) {
+      const teamA = JSON.parse(match.team_a_json);
+      const teamB = JSON.parse(match.team_b_json);
+      db.prepare(
+        'INSERT INTO fan_polls (id, match_id, cycle, question, options_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      ).run(
+        `poll-${match.id}-${match.cycle}`,
+        match.id,
+        match.cycle,
+        'Who will win this match?',
+        JSON.stringify([teamA.shortName, teamB.shortName]),
+        'active',
+        new Date().toISOString()
+      );
+    }
+  }
 
   function mapMatch(row) {
     if (!row) return null;
@@ -581,6 +623,59 @@ export function createDatabase(config) {
         predictionsCount: Number(row.predictions_count),
         scoredCount: Number(row.scored_count),
       }));
+    },
+
+    // Fan polls
+    getActivePoll(matchId, userId = null) {
+      const row = db.prepare(
+        "SELECT * FROM fan_polls WHERE match_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1"
+      ).get(matchId);
+      if (!row) return null;
+      const options = JSON.parse(row.options_json);
+      const counts = db.prepare(
+        'SELECT option_index, COUNT(*) AS votes FROM fan_poll_votes WHERE poll_id = ? GROUP BY option_index'
+      ).all(row.id);
+      const totals = options.map((label, index) => ({
+        label,
+        votes: Number(counts.find((entry) => entry.option_index === index)?.votes || 0),
+      }));
+      const totalVotes = totals.reduce((sum, option) => sum + option.votes, 0);
+      const myVote = userId
+        ? db.prepare('SELECT option_index FROM fan_poll_votes WHERE poll_id = ? AND user_id = ?').get(row.id, userId)
+        : null;
+      return {
+        id: row.id,
+        matchId: row.match_id,
+        cycle: row.cycle,
+        question: row.question,
+        options: totals.map((option) => ({
+          ...option,
+          percentage: totalVotes ? Math.round((option.votes / totalVotes) * 100) : 0,
+        })),
+        totalVotes,
+        myVote: myVote ? Number(myVote.option_index) : null,
+        status: row.status,
+        createdAt: row.created_at,
+      };
+    },
+
+    castPollVote({ pollId, userId, optionIndex }) {
+      const poll = db.prepare("SELECT * FROM fan_polls WHERE id = ? AND status = 'active'").get(pollId);
+      if (!poll) {
+        const error = new Error('Poll is not active');
+        error.code = 'POLL_CLOSED';
+        throw error;
+      }
+      const options = JSON.parse(poll.options_json);
+      if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= options.length) {
+        const error = new Error('Invalid poll option');
+        error.code = 'INVALID_OPTION';
+        throw error;
+      }
+      db.prepare(
+        'INSERT INTO fan_poll_votes (id, poll_id, user_id, option_index, created_at) VALUES (?, ?, ?, ?, ?)'
+      ).run(`vote-${crypto.randomUUID()}`, pollId, userId, optionIndex, new Date().toISOString());
+      return this.getActivePoll(poll.match_id, userId);
     },
 
     // Chat
