@@ -5,9 +5,20 @@ function buildOverData(balls = []) {
   const byOver = new Map();
   let cumulative = 0;
   const worm = [];
+  const partnerships = [];
+  let stand = null;
   for (const ball of ordered) {
     const innings = Number(ball.innings || 1);
     const over = Number(ball.over || 1);
+    if (!stand || stand.innings !== innings) {
+      if (stand && stand.balls > 0) partnerships.push(stand);
+      stand = { innings, batterNames: new Set(), runs: 0, balls: 0, wickets: 0 };
+    }
+    if (ball.batter) stand.batterNames.add(ball.batter);
+    if (ball.nonStriker) stand.batterNames.add(ball.nonStriker);
+    stand.runs += Number(ball.totalRuns || 0);
+    if (ball.isLegal) stand.balls += 1;
+    if (ball.isWicket) stand.wickets += 1;
     const key = `${innings}-${over}`;
     const row = byOver.get(key) || { innings, over, runs: 0, wickets: 0, legal: 0 };
     row.runs += Number(ball.totalRuns || 0);
@@ -16,8 +27,13 @@ function buildOverData(balls = []) {
     byOver.set(key, row);
     cumulative += Number(ball.totalRuns || 0);
     worm.push({ seq: Number(ball.seq), innings, score: cumulative });
+    if (ball.isWicket) {
+      if (stand && stand.balls > 0) partnerships.push({ ...stand, batterNames: [...stand.batterNames] });
+      stand = { innings, batterNames: new Set(), runs: 0, balls: 0, wickets: 0 };
+    }
   }
-  return { overs: [...byOver.values()].sort((a, b) => a.innings - b.innings || a.over - b.over), worm };
+  if (stand && stand.balls > 0) partnerships.push({ ...stand, batterNames: [...stand.batterNames] });
+  return { overs: [...byOver.values()].sort((a, b) => a.innings - b.innings || a.over - b.over), worm, partnerships };
 }
 
 function ChartFrame({ title, description, children }) {
@@ -85,13 +101,7 @@ function WormChart({ data }) {
 }
 
 export function MatchAnalytics({ balls = [], match }) {
-  const { overs, worm } = useMemo(() => buildOverData(balls), [balls]);
-  const innings = match?.innings1 && match?.innings2
-    ? [match.innings1, match.innings2]
-    : [];
-  const partnerships = innings.flatMap((inn, index) => (inn?.partnerships || []).map((p, i) => ({
-    key: `${index + 1}-${i}`, innings: index + 1, ...p,
-  })));
+  const { overs, worm, partnerships } = useMemo(() => buildOverData(balls), [balls]);
   return (
     <div className="space-y-3" aria-label="Match analytics">
       <div className="flex items-center justify-between gap-2">
@@ -106,10 +116,10 @@ export function MatchAnalytics({ balls = [], match }) {
           <WormChart data={worm} />
         </ChartFrame>
       </div>
-      <ChartFrame title="Partnership analysis" description="Partnership data is shown only when supplied by the scorecard engine">
+      <ChartFrame title="Partnership analysis" description="Partnerships are derived from the loaded ball-by-ball sequence">
         {partnerships.length ? (
-          <div className="space-y-2">{partnerships.map((p) => <div key={p.key} className="flex items-center justify-between gap-3 border-b border-slate-800 pb-2 text-xs"><span className="text-slate-300">Innings {p.innings} · {p.batters || p.players || 'Partnership'}</span><strong className="text-emerald-300">{p.runs ?? p.totalRuns ?? '—'} runs</strong></div>)}</div>
-        ) : <p className="text-xs text-slate-500">Partnership breakdown is not currently exposed by the scorecard data. No figures have been inferred.</p>}
+          <div className="space-y-2">{partnerships.map((p) => <div key={p.key} className="flex items-center justify-between gap-3 border-b border-slate-800 pb-2 text-xs"><span className="text-slate-300">Innings {p.innings} · {p.batterNames?.join(' & ') || 'Batting stand'}</span><strong className="text-emerald-300">{p.runs} runs · {p.balls} balls</strong></div>)}</div>
+        ) : <p className="text-xs text-slate-500">Partnership figures appear as the loaded delivery feed grows.</p>}
       </ChartFrame>
     </div>
   );
