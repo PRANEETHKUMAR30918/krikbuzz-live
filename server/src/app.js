@@ -305,6 +305,9 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       const teamA = ensureTeam(fixture.teamA);
       const teamB = ensureTeam(fixture.teamB);
       if (fixture.status === 'abandoned') {
+        // An abandoned scheduled fixture is still a match played for table purposes.
+        teamA.matchesPlayed += 1;
+        teamB.matchesPlayed += 1;
         teamA.noResults += 1;
         teamB.noResults += 1;
         teamA.points += 1;
