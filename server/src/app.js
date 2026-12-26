@@ -109,6 +109,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
       ai: {
         provider: aiService.provider,
         remoteEnabled: Boolean(aiService.hasRemoteLLM),
+        metrics: typeof aiService.getMetrics === 'function' ? aiService.getMetrics() : null,
         answerPolicy: 'LLM may normalize wording; match answers are computed from stored facts',
         commentaryPolicy: 'delivery claims are validated before replacing deterministic fallback',
       },
