@@ -13,6 +13,7 @@ export function TournamentSchedule({ onOpenMatch }) {
   const [tournaments, setTournaments] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [fixtures, setFixtures] = useState([]);
+  const [standings, setStandings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -29,10 +30,14 @@ export function TournamentSchedule({ onOpenMatch }) {
         const active = items.find((item) => item.status !== 'completed') || items[0];
         setSelectedId(active?.id || '');
         if (active) {
-          const fixtureResult = await api.listFixtures(active.id);
-          if (!cancelled) setFixtures(fixtureResult.fixtures || []);
+          const [fixtureResult, standingsResult] = await Promise.all([api.listFixtures(active.id), api.getTournamentStandings(active.id)]);
+          if (!cancelled) {
+            setFixtures(fixtureResult.fixtures || []);
+            setStandings(standingsResult.standings || []);
+          }
         } else {
           setFixtures([]);
+          setStandings([]);
         }
       } catch (err) {
         if (!cancelled) setError(err.message || 'Tournament schedules are temporarily unavailable.');
@@ -47,11 +52,13 @@ export function TournamentSchedule({ onOpenMatch }) {
   async function selectTournament(id) {
     setSelectedId(id);
     setFixtures([]);
+    setStandings([]);
     setError('');
     if (!id) return;
     try {
-      const result = await api.listFixtures(id);
+      const [result, standingsResult] = await Promise.all([api.listFixtures(id), api.getTournamentStandings(id)]);
       setFixtures(result.fixtures || []);
+      setStandings(standingsResult.standings || []);
     } catch (err) {
       setError(err.message || 'Could not load this schedule.');
     }
@@ -81,6 +88,13 @@ export function TournamentSchedule({ onOpenMatch }) {
                 <ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-slate-500" />
               </span>
             </label>
+            {standings.length > 0 && (
+              <div className="mt-4 overflow-hidden rounded-xl border border-slate-800">
+                <div className="border-b border-slate-800 bg-slate-950/70 px-3 py-2"><h3 className="text-xs font-bold text-white">Points table</h3><p className="text-[10px] text-slate-500">Win 2 · Tie/no result 1 · Loss 0</p></div>
+                <div className="overflow-x-auto"><table className="w-full text-left text-[10px]"><thead className="bg-slate-950 text-slate-500"><tr><th className="px-3 py-2">Team</th><th className="px-2 py-2 text-right">P</th><th className="px-2 py-2 text-right">W</th><th className="px-2 py-2 text-right">L</th><th className="px-2 py-2 text-right">T</th><th className="px-3 py-2 text-right">Pts</th></tr></thead><tbody className="divide-y divide-slate-800/70">{standings.map((row) => <tr key={row.team}><td className="px-3 py-2 font-semibold text-slate-200">{row.team} <span className="font-normal text-slate-500">{row.name}</span></td><td className="px-2 py-2 text-right text-slate-400">{row.matchesPlayed}</td><td className="px-2 py-2 text-right text-slate-400">{row.wins}</td><td className="px-2 py-2 text-right text-slate-400">{row.losses}</td><td className="px-2 py-2 text-right text-slate-400">{row.ties}</td><td className="px-3 py-2 text-right font-bold text-emerald-300">{row.points}</td></tr>)}</tbody></table></div>
+                <p className="px-3 py-2 text-[10px] text-slate-600">Only completed, linked match centres count. Net run rate is not yet included.</p>
+              </div>
+            )}
             {fixtures.length === 0 ? <p className="mt-3 rounded-lg border border-dashed border-slate-700 p-4 text-center text-xs text-slate-500">No fixtures are available for this tournament yet.</p> : (
               <div className="mt-3 grid gap-2 md:grid-cols-2">
                 {fixtures.map((fixture) => (
