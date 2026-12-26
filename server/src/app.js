@@ -233,6 +233,86 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
   });
 
   // -------------------------------------------------------
+  // Tournaments and fixtures
+  // -------------------------------------------------------
+  app.get('/api/tournaments', (_req, res) => {
+    return res.json({ tournaments: db.listTournaments() });
+  });
+
+  app.post('/api/tournaments', requireAuth, requireRole('admin'), (req, res) => {
+    const body = req.body || {};
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const format = typeof body.format === 'string' ? body.format.trim().toUpperCase() : '';
+    const season = typeof body.season === 'string' ? body.season.trim() : '';
+    const organizer = typeof body.organizer === 'string' ? body.organizer.trim() : '';
+    if (name.length < 3 || name.length > 100) {
+      return res.status(400).json({ error: 'Tournament name must be between 3 and 100 characters' });
+    }
+    if (!['T5', 'T10', 'T20', 'ODI', 'TEST', 'CUSTOM'].includes(format)) {
+      return res.status(400).json({ error: 'format must be T5, T10, T20, ODI, TEST, or CUSTOM' });
+    }
+    if (season.length > 40 || organizer.length > 100) {
+      return res.status(400).json({ error: 'Season or organizer is too long' });
+    }
+    const tournament = db.createTournament({ name, format, season, organizer });
+    return res.status(201).json({ tournament });
+  });
+
+  app.patch('/api/tournaments/:id/status', requireAuth, requireRole('admin'), (req, res) => {
+    const status = req.body?.status;
+    if (!['upcoming', 'ongoing', 'completed'].includes(status)) {
+      return res.status(400).json({ error: 'status must be upcoming, ongoing, or completed' });
+    }
+    if (!db.getTournament(req.params.id)) return res.status(404).json({ error: 'Tournament not found' });
+    return res.json({ tournament: db.updateTournamentStatus(req.params.id, status) });
+  });
+
+  app.get('/api/tournaments/:id/fixtures', (req, res) => {
+    if (!db.getTournament(req.params.id)) return res.status(404).json({ error: 'Tournament not found' });
+    return res.json({ fixtures: db.listFixtures(req.params.id) });
+  });
+
+  app.post('/api/tournaments/:id/fixtures', requireAuth, requireRole('admin'), (req, res) => {
+    const tournament = db.getTournament(req.params.id);
+    if (!tournament) return res.status(404).json({ error: 'Tournament not found' });
+    const body = req.body || {};
+    const normalizeTeam = (team) => {
+      if (!team || typeof team !== 'object' || Array.isArray(team)) return null;
+      const name = typeof team.name === 'string' ? team.name.trim() : '';
+      const shortName = typeof team.shortName === 'string' ? team.shortName.trim().toUpperCase() : '';
+      if (name.length < 2 || name.length > 80 || shortName.length < 2 || shortName.length > 8) return null;
+      const players = Array.isArray(team.players)
+        ? team.players.filter((player) => typeof player === 'string').map((player) => player.trim()).filter(Boolean).slice(0, 25)
+        : [];
+      return { name, shortName, players };
+    };
+    const teamA = normalizeTeam(body.teamA);
+    const teamB = normalizeTeam(body.teamB);
+    const venue = typeof body.venue === 'string' ? body.venue.trim() : '';
+    const scheduledAt = body.scheduledAt === undefined || body.scheduledAt === null || body.scheduledAt === ''
+      ? null
+      : body.scheduledAt;
+    if (!teamA || !teamB) return res.status(400).json({ error: 'teamA and teamB need valid name and shortName values' });
+    if (teamA.shortName === teamB.shortName) return res.status(400).json({ error: 'A team cannot play itself' });
+    if (venue.length > 160) return res.status(400).json({ error: 'Venue must be 160 characters or fewer' });
+    if (scheduledAt !== null && (typeof scheduledAt !== 'string' || !Number.isFinite(Date.parse(scheduledAt)))) {
+      return res.status(400).json({ error: 'scheduledAt must be a valid ISO date/time string' });
+    }
+    const fixture = db.createFixture({ tournamentId: tournament.id, teamA, teamB, venue, scheduledAt });
+    return res.status(201).json({ fixture });
+  });
+
+  app.patch('/api/fixtures/:id/status', requireAuth, requireRole('admin'), (req, res) => {
+    const status = req.body?.status;
+    if (!['scheduled', 'live', 'completed', 'abandoned'].includes(status)) {
+      return res.status(400).json({ error: 'status must be scheduled, live, completed, or abandoned' });
+    }
+    const fixture = db.updateFixtureStatus(req.params.id, status);
+    if (!fixture) return res.status(404).json({ error: 'Fixture not found' });
+    return res.json({ fixture });
+  });
+
+  // -------------------------------------------------------
   // Matches & Balls (M2)
   // -------------------------------------------------------
   app.get('/api/matches', (_req, res) => {
