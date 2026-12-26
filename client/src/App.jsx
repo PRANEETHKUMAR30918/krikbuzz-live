@@ -423,7 +423,12 @@ export default function App() {
         </div>
       </nav>
 
-      {activePage === 'home' ? (\n        <>\n          <CricketHome matches={matches} onOpenMatch={openMatch} />\n          {user?.role === 'admin' && <TournamentManager onOpenMatch={openMatch} />}\n        </>\n      ) : (
+      {activePage === 'home' ? (
+        <>
+          <CricketHome matches={matches} onOpenMatch={openMatch} />
+          {user?.role === 'admin' && <TournamentManager onOpenMatch={openMatch} />}
+        </>
+      ) : (
       <main className="mx-auto max-w-6xl px-3 pt-3 sm:px-4 sm:pt-4">
         {/* Offline / Replay notices */}
         {isOfflineCached && (
