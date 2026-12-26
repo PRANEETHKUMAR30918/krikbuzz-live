@@ -316,7 +316,17 @@ export default function App() {
     setUser(res.user);
   }
 
-  function handleLogout() {
+  async function handleLogout() {
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      const subscription = await registration?.pushManager?.getSubscription();
+      if (subscription) {
+        await api.unsubscribePush(subscription.endpoint);
+        await subscription.unsubscribe();
+      }
+    } catch {
+      // A failed remote unsubscribe must not prevent the user from logging out.
+    }
     setStoredAuth('', null);
     setUser(null);
     setMyPredictions([]);
