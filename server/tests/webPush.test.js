@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validatePushSubscription } from '../src/webPush.js';
+import crypto from 'node:crypto';
+import { createWebPushService, validatePushSubscription } from '../src/webPush.js';
 
 const bytes = (length) => Buffer.alloc(length, 7).toString('base64url');
 
@@ -25,4 +26,23 @@ test('Web Push rejects insecure endpoints, malformed URLs and invalid key length
     keys: { p256dh: bytes(64), auth: bytes(16) },
   }), false);
   assert.equal(validatePushSubscription(null), false);
+});
+
+test('Web Push service initializes a valid P-256 VAPID key pair', () => {
+  const pair = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const publicJwk = pair.publicKey.export({ format: 'jwk' });
+  const privateJwk = pair.privateKey.export({ format: 'jwk' });
+  const publicKey = Buffer.concat([
+    Buffer.from([4]),
+    Buffer.from(publicJwk.x, 'base64url'),
+    Buffer.from(publicJwk.y, 'base64url'),
+  ]).toString('base64url');
+  const service = createWebPushService({
+    vapidPublicKey: publicKey,
+    vapidPrivateKey: privateJwk.d,
+    vapidSubject: 'mailto:ops@example.test',
+  }, { getPushSubscriptions: () => [], deletePushSubscription: () => {} });
+
+  assert.equal(service.enabled, true);
+  assert.equal(service.publicKey, publicKey);
 });
