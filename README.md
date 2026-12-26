@@ -23,7 +23,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 
 - **Cricket discovery homepage:** searchable match cards, live/upcoming/results filters, locally persisted followed matches, responsive Home/Match Centre navigation, public upcoming-fixture cards, and a floating live-score shortcut.
 - **Team and player directories:** discover teams and listed squad members from available match metadata, follow teams/players locally, filter to followed profiles, and open relevant match context. These directories do not fabricate career statistics or tournament records.
-- **Tournament and fixture administration:** administrators can create competitions, publish team-versus-team fixtures with venue and scheduled time, and update tournament/fixture lifecycle status, and link each fixture to an existing match centre after team-pair validation, and browse published tournament schedules on the public homepage. Linked fixtures open the associated live match; unlinked fixtures remain schedule-only records with no fabricated score.
+- **Tournament and fixture administration:** administrators can create competitions, publish team-versus-team fixtures with venue and scheduled time, and update tournament/fixture lifecycle status, and link each fixture to an existing match centre after team-pair validation, browse published tournament schedules on the public homepage, and view a points table derived only from completed linked results (2 points for a win, 1 for a tie/no result). Net run rate is not currently calculated. Linked fixtures open the associated live match; unlinked fixtures remain schedule-only records with no fabricated score.
 
 - AI-generated innings summaries with three highlights (with deterministic fallback).
 - **Wicket alerts:** foreground browser notifications plus optional authenticated background Web Push using VAPID and encrypted `aes128gcm` payloads. Background push requires HTTPS and server-side VAPID keys.
@@ -137,6 +137,7 @@ The contract suite includes auth/role checks, prediction scoring and locking, ch
 | POST | `/api/auth/login` | Login with `{ email, password }` |
 | GET | `/api/tournaments` | List public tournaments |
 | GET | `/api/tournaments/:id/fixtures` | Public tournament fixture schedule |
+| GET | `/api/tournaments/:id/standings` | Public points table from completed linked match centres |
 | POST | `/api/tournaments` | Admin-only tournament creation |
 | PATCH | `/api/tournaments/:id/status` | Admin-only tournament lifecycle update |
 | GET | `/api/tournaments/:id/fixtures` | List tournament fixtures |
