@@ -376,6 +376,7 @@ export default function App() {
         notifSupported={notif.supported}
         notifEnabled={notif.enabled}
         notifPushEnabled={notif.pushEnabled}
+        notifPushError={notif.pushError}
         onToggleNotif={notif.toggle}
       />
 
