@@ -24,6 +24,7 @@ import { MatchIntelligence } from './components/MatchIntelligence.jsx';
 import { FanPollPanel } from './components/FanPollPanel.jsx';
 import { OperationsPanel } from './components/OperationsPanel.jsx';
 import { MatchMoments } from './components/MatchMoments.jsx';
+import { MatchTimeline } from './components/MatchTimeline.jsx';
 
 export default function App() {
   const [matches, setMatches] = useState([]);
@@ -401,6 +402,7 @@ export default function App() {
                 onOpenAuth={() => setAuthModalOpen(true)}
               />
               <MatchMoments matchId={selectedMatchId} cycle={match?.cycle} />
+              <MatchTimeline matchId={selectedMatchId} cycle={match?.cycle} />
               {user?.role === 'admin' && <OperationsPanel matchId={selectedMatchId} />}
 
               {inningsSummaries.length > 0 && (
