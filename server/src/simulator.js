@@ -225,7 +225,7 @@ function rollDelivery(overrides = {}) {
   }
 }
 
-export function createSimulator({ db, wsHub, aiService, config }) {
+export function createSimulator({ db, wsHub, aiService, config, pushService }) {
   let demoTimer = null;
   let demoCooldownTicks = 0;
   let ticking = false;
@@ -341,6 +341,15 @@ export function createSimulator({ db, wsHub, aiService, config }) {
       replay: false,
     };
     await wsHub.broadcast(ballEvent);
+    if (savedBall.isWicket && pushService?.enabled) {
+      void pushService.notifyWicket({
+        matchId,
+        matchTitle: updatedMatch.title,
+        ball: savedBall,
+      }).catch((error) => {
+        console.warn('[Web Push] Wicket notification delivery failed:', error.message);
+      });
+    }
 
     // Check if an over completed (or innings ended) -> settle predictions (M4)!
     const overRecord = updatedInningsSc.oversSummary.find((o) => o.over === overNumber);
