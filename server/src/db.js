@@ -385,6 +385,37 @@ export function createDatabase(config) {
       return this.getMatch(id);
     },
 
+    // Ball event-stream integrity: sequence continuity and database health.
+    getBallSequenceIntegrity(matchId) {
+      const match = db.prepare('SELECT id, last_seq, cycle FROM matches WHERE id = ?').get(matchId);
+      if (!match) return null;
+      const stats = db.prepare(
+        'SELECT COUNT(*) AS count, MIN(seq) AS min_seq, MAX(seq) AS max_seq FROM balls WHERE match_id = ?'
+      ).get(matchId);
+      const duplicate = db.prepare(
+        'SELECT seq, COUNT(*) AS count FROM balls WHERE match_id = ? GROUP BY seq HAVING COUNT(*) > 1 LIMIT 1'
+      ).get(matchId);
+      const databaseCheck = db.prepare('PRAGMA quick_check').all().map((row) => Object.values(row)[0]);
+      const expectedCount = Number(match.last_seq);
+      const actualCount = Number(stats.count);
+      const contiguous = actualCount === 0
+        ? expectedCount === 0
+        : Number(stats.min_seq) === 1 && Number(stats.max_seq) === expectedCount && actualCount === expectedCount;
+      return {
+        matchId,
+        cycle: Number(match.cycle),
+        lastSequence: expectedCount,
+        storedBallCount: actualCount,
+        firstSequence: stats.min_seq === null ? null : Number(stats.min_seq),
+        latestSequence: stats.max_seq === null ? null : Number(stats.max_seq),
+        sequenceContiguous: contiguous && !duplicate,
+        duplicateSequence: duplicate ? Number(duplicate.seq) : null,
+        database: databaseCheck.every((value) => value === 'ok') ? 'ok' : 'error',
+        databaseMessages: databaseCheck,
+        healthy: contiguous && !duplicate && databaseCheck.every((value) => value === 'ok'),
+      };
+    },
+
     // Balls
     getBallsSince(matchId, sinceSeq = 0, limit = 5000) {
       return db
