@@ -4,6 +4,7 @@ import http from 'node:http';
 import WebSocket from 'ws';
 import { startServer } from '../src/index.js';
 import { createWsHub } from '../src/wsHub.js';
+import { createPubSub } from '../src/pubsub.js';
 
 let ctx;
 
@@ -553,6 +554,71 @@ test('contract: two WebSocket hubs fan out events through the shared pub/sub ada
     socket.close();
     await secondHub.close();
     await new Promise((resolve) => secondServer.close(resolve));
+  }
+});
+
+
+test('contract: two WebSocket instances fan out through independent Redis pub/sub clients', {
+  skip: !process.env.REDIS_URL,
+}, async () => {
+  const pubsubA = await createPubSub({ redisUrl: process.env.REDIS_URL, nodeEnv: 'test' });
+  const pubsubB = await createPubSub({ redisUrl: process.env.REDIS_URL, nodeEnv: 'test' });
+  const serverA = http.createServer();
+  const serverB = http.createServer();
+  const hubA = createWsHub({ server: serverA, db: ctx.db, pubsub: pubsubA });
+  const hubB = createWsHub({ server: serverB, db: ctx.db, pubsub: pubsubB });
+
+  try {
+    await Promise.all([hubA.ready, hubB.ready]);
+    await Promise.all([
+      new Promise((resolve) => serverA.listen(0, '127.0.0.1', resolve)),
+      new Promise((resolve) => serverB.listen(0, '127.0.0.1', resolve)),
+    ]);
+
+    const addressB = serverB.address();
+    const socket = new WebSocket(`ws://127.0.0.1:${addressB.port}/ws?matchId=demo`);
+    const received = [];
+    socket.on('message', (raw) => {
+      try {
+        received.push(JSON.parse(raw.toString()));
+      } catch {
+        // Ignore malformed test frames.
+      }
+    });
+    await new Promise((resolve, reject) => {
+      socket.once('open', resolve);
+      socket.once('error', reject);
+    });
+
+    await hubA.broadcast({
+      type: 'redis_cross_instance_probe',
+      matchId: 'demo',
+      probeId: 'g1-redis-two-instance',
+    });
+
+    const deadline = Date.now() + 2000;
+    while (
+      !received.some((event) => event.type === 'redis_cross_instance_probe') &&
+      Date.now() < deadline
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    assert.ok(
+      received.some((event) =>
+        event.type === 'redis_cross_instance_probe' &&
+        event.probeId === 'g1-redis-two-instance'
+      ),
+      'an event published by instance A must reach WebSocket clients on instance B'
+    );
+    socket.close();
+  } finally {
+    await Promise.all([hubA.close(), hubB.close()]);
+    await Promise.all([pubsubA.close(), pubsubB.close()]);
+    await Promise.all([
+      new Promise((resolve) => serverA.close(resolve)),
+      new Promise((resolve) => serverB.close(resolve)),
+    ]);
   }
 });
 
