@@ -18,6 +18,7 @@ import {
 import { moderateMessage } from './moderation.js';
 import { createSlidingWindowLimiter } from './ratelimit.js';
 import { calculateChaseProbability, buildWhatIfScenarios } from './intelligence.js';
+import { buildMatchAnalytics } from './analytics.js';
 
 export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
   const app = express();
@@ -304,6 +305,19 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub }) {
       .sort((a, b) => Number(b.isWicket) - Number(a.isWicket) || b.runs - a.runs || b.seq - a.seq)
       .slice(0, 8);
     return res.json({ matchId: match.id, cycle: match.cycle, moments });
+  });
+
+  // Full-cycle analytics are aggregated server-side so charts are not limited
+  // to the most recent 120 deliveries retained by the live client feed.
+  app.get('/api/matches/:id/analytics', (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const balls = db.getCycleBalls(match.id, match.cycle);
+    return res.json({
+      matchId: match.id,
+      cycle: match.cycle,
+      analytics: buildMatchAnalytics(balls),
+    });
   });
 
   // Deterministic, transparent match intelligence (not a calibrated prediction).
