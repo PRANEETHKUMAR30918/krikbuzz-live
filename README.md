@@ -147,7 +147,8 @@ AI assistance was used for architecture review, code review, implementation sugg
 
 ## Verification log
 
-- Automated checks are defined in `.github/workflows/ci.yml`: reproducible `npm ci` installs, separate unit and contract suites, and frontend production build.
+- Automated checks are defined in `.github/workflows/ci.yml`: reproducible `npm ci` installs, separate unit and contract suites, frontend production build and production Docker build.
+- `.github/workflows/codeql.yml` runs CodeQL JavaScript security analysis on pushes, pull requests and a weekly schedule. Dependabot checks server/client npm dependencies and GitHub Actions weekly.
 - Local test/build results are intentionally not claimed here until run against the current commit.
 - Deployment URL: not yet configured. Add the stable public URL here after deployment and smoke testing.
 
