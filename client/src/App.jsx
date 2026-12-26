@@ -30,6 +30,7 @@ import { MatchAnalytics } from './components/MatchAnalytics.jsx';
 import { CricketHome } from './components/CricketHome.jsx';
 import { TournamentManager } from './components/TournamentManager.jsx';
 import { UpcomingFixtures } from './components/UpcomingFixtures.jsx';
+import { FloatingLiveScore } from './components/FloatingLiveScore.jsx';
 
 export default function App() {
   const [matches, setMatches] = useState([]);
@@ -429,6 +430,7 @@ export default function App() {
           <CricketHome matches={matches} onOpenMatch={openMatch} />
           <UpcomingFixtures onOpenMatch={openMatch} />
           {user?.role === 'admin' && <TournamentManager onOpenMatch={openMatch} />}
+          <FloatingLiveScore matches={matches} onOpenMatch={openMatch} />
         </>
       ) : (
       <main className="mx-auto max-w-6xl px-3 pt-3 sm:px-4 sm:pt-4">
