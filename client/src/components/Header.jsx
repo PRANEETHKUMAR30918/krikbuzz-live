@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, BellOff, LogOut, Radio, Shield, User, WifiOff, RefreshCw } from 'lucide-react';
+import { Bell, BellOff, LogOut, Radio, Shield, User, WifiOff, RefreshCw, Volume2, VolumeX } from 'lucide-react';
 
 export function Header({
   matches,
@@ -14,6 +14,8 @@ export function Header({
   notifPushEnabled,
   notifPushError,
   onToggleNotif,
+  soundEnabled = false,
+  onToggleSound,
 }) {
   const statusMeta = {
     live: {
@@ -118,6 +120,17 @@ export function Header({
               {notifEnabled ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-label={soundEnabled ? 'Disable match sounds' : 'Enable match sounds'}
+            aria-pressed={soundEnabled}
+            title={soundEnabled ? 'Boundary and wicket sounds on' : 'Turn on boundary and wicket sounds'}
+            className={`rounded-lg border p-1.5 transition ${soundEnabled ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300' : 'border-slate-800 bg-pitch-900 text-slate-400 hover:text-white'}`}
+          >
+            {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
+          </button>
 
           {user ? (
             <div className="flex items-center gap-1.5">
