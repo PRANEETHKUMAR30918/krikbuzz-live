@@ -55,7 +55,7 @@ export default function App() {
   const [user, setUser] = useState(() => getStoredUser());
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
-  const notif = useNotifications();
+  const notif = useNotifications(user, selectedMatchId);
 
   // Restore / verify stored token on boot
   useEffect(() => {
