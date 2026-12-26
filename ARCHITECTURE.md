@@ -31,6 +31,7 @@ The browser uses the same-origin API and WebSocket endpoints in production. Vite
 - `server/src/predictions.js`: prediction bucket validation, lock rules and settlement scoring.
 - `server/src/moderation.js`: deterministic chat filter plus optional remote AI moderation.
 - `server/src/ratelimit.js`: per-process sliding-window rate limits for chat and authentication.
+- `server/src/intelligence.js`: deterministic chase-probability heuristic and bounded next-over what-if scenarios; outputs are explicitly uncalibrated.
 
 ## Data model
 
@@ -40,6 +41,7 @@ The browser uses the same-origin API and WebSocket endpoints in production. Vite
 - `predictions`: one row per `(match_id, cycle, user_id, innings, over)`; points are set when an over settles.
 - `chat_messages`: persistent match chat entries.
 - `innings_summaries`: generated summary and three highlights per completed innings.
+- `fan_polls` / `fan_poll_votes`: current-cycle match poll, option totals and one-vote-per-user constraint.
 
 The scorecard is derived from stored ball records. Legal-ball count, not raw delivery count, determines overs and run rate.
 
@@ -48,6 +50,12 @@ The scorecard is derived from stored ball records. Legal-ball count, not raw del
 A WebSocket client connects to `/ws?matchId=<id>`. On reconnect it includes `since=<lastSeq>`. The server adds the socket to its room in replaying mode before reading history. Live ball events are buffered while persisted history is replayed in ascending sequence order. The buffer is then sorted and deduplicated against the last replayed sequence before the socket enters live mode.
 
 The sequence is monotonically increasing per match and is not reset when a new cycle begins. The cycle field scopes scorecards and predictions. REST replay uses `GET /api/matches/:id/balls?since=<seq>`.
+
+## Match intelligence and fan engagement
+
+The `GET /api/matches/:id/intelligence` endpoint derives a chase estimate only after the second innings starts. Its deterministic heuristic blends current scoring pace with a wicket-adjusted baseline and exposes its inputs. It is not trained or calibrated against historical match outcomes; the UI labels it accordingly. What-if cards model a small set of next-over scenarios and are illustrative, not forecasts.
+
+Each seeded match receives a current-cycle poll. Authenticated fans can vote once per poll; the unique database constraint is the final duplicate-vote guard. Vote totals are broadcast through the existing WebSocket event channel. Leaderboard badges are derived from prediction totals, so no client can award itself an achievement. Shareable moments are built from stored boundaries and wickets, not invented commentary.
 
 ## Operations telemetry
 
