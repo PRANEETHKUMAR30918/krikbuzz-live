@@ -260,8 +260,9 @@ test('contract: fan chat rate limit (5 / 10s) and AI moderation (422)', async ()
   assert.equal(blocked.status, 422);
   assert.equal(blocked.data.flagged, true);
 
-  // 5 clean messages succeed (201)
-  for (let i = 1; i <= 5; i++) {
+  // The abusive attempt is charged against the quota before AI moderation.
+  // Four clean messages therefore complete the five-attempt window.
+  for (let i = 1; i <= 4; i++) {
     const ok = await req('/api/matches/demo/chat', {
       method: 'POST',
       token,
@@ -270,7 +271,7 @@ test('contract: fan chat rate limit (5 / 10s) and AI moderation (422)', async ()
     assert.equal(ok.status, 201);
   }
 
-  // 6th message within 10s -> HTTP 429
+  // 6th total attempt (5 clean + 1 blocked abuse) within 10s -> HTTP 429
   const limited = await req('/api/matches/demo/chat', {
     method: 'POST',
     token,
