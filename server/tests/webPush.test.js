@@ -46,3 +46,21 @@ test('Web Push service initializes a valid P-256 VAPID key pair', () => {
   assert.equal(service.enabled, true);
   assert.equal(service.publicKey, publicKey);
 });
+
+test('Web Push rejects a VAPID public/private key mismatch', () => {
+  const first = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const second = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const publicJwk = first.publicKey.export({ format: 'jwk' });
+  const privateJwk = second.privateKey.export({ format: 'jwk' });
+  const publicKey = Buffer.concat([
+    Buffer.from([4]),
+    Buffer.from(publicJwk.x, 'base64url'),
+    Buffer.from(publicJwk.y, 'base64url'),
+  ]).toString('base64url');
+
+  assert.throws(() => createWebPushService({
+    vapidPublicKey: publicKey,
+    vapidPrivateKey: privateJwk.d,
+    vapidSubject: 'mailto:ops@example.test',
+  }, { getPushSubscriptions: () => [] }), /do not form a matching pair/);
+});
