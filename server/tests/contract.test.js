@@ -85,7 +85,7 @@ test.after(async () => {
 test('contract: GET /api/health returns { status: "ok" }', async () => {
   const { status, data } = await req('/api/health');
   assert.equal(status, 200);
-  assert.equal(data.status, 'ok');
+  assert.deepEqual(data, { status: 'ok' });
 });
 
 test('contract: auth rejects oversized or malformed signup and login input', async () => {
@@ -472,6 +472,11 @@ test('bootstrap returns complete active-cycle history and replays deliveries aft
       commentary: 'History regression fixture',
     });
   }
+
+  const completeHistory = await req('/api/matches/demo/balls?since=0');
+  assert.equal(completeHistory.status, 200);
+  assert.ok(completeHistory.data.balls.length > 5000);
+  assert.ok(completeHistory.data.balls.every((ball) => ball.seq > 0));
 
   const bootstrap = await req('/api/matches/demo/bootstrap');
   assert.equal(bootstrap.status, 200);
