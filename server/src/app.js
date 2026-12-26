@@ -275,6 +275,74 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     return res.json({ fixtures: db.listFixtures(req.params.id) });
   });
 
+  app.get('/api/tournaments/:id/standings', (req, res) => {
+    const tournament = db.getTournament(req.params.id);
+    if (!tournament) return res.status(404).json({ error: 'Tournament not found' });
+
+    const table = new Map();
+    const ensureTeam = (team) => {
+      if (!table.has(team.shortName)) {
+        table.set(team.shortName, {
+          team: team.shortName,
+          name: team.name,
+          matchesPlayed: 0,
+          wins: 0,
+          losses: 0,
+          ties: 0,
+          noResults: 0,
+          points: 0,
+        });
+      }
+      return table.get(team.shortName);
+    };
+
+    for (const fixture of db.listFixtures(tournament.id)) {
+      const teamA = ensureTeam(fixture.teamA);
+      const teamB = ensureTeam(fixture.teamB);
+      if (fixture.status === 'abandoned') {
+        teamA.noResults += 1;
+        teamB.noResults += 1;
+        teamA.points += 1;
+        teamB.points += 1;
+        continue;
+      }
+      if (fixture.status !== 'completed' || !fixture.matchId) continue;
+      const storedMatch = db.getMatch(fixture.matchId);
+      if (!storedMatch || storedMatch.status !== 'completed') continue;
+      const match = hydrateMatch(storedMatch);
+      if (!match.innings1 || !match.innings2) continue;
+
+      teamA.matchesPlayed += 1;
+      teamB.matchesPlayed += 1;
+      const firstRuns = Number(match.innings1.runs || 0);
+      const secondRuns = Number(match.innings2.runs || 0);
+      if (firstRuns === secondRuns) {
+        teamA.ties += 1;
+        teamB.ties += 1;
+        teamA.points += 1;
+        teamB.points += 1;
+      } else if (firstRuns > secondRuns) {
+        teamA.wins += 1;
+        teamB.losses += 1;
+        teamA.points += 2;
+      } else {
+        teamB.wins += 1;
+        teamA.losses += 1;
+        teamB.points += 2;
+      }
+    }
+
+    const standings = [...table.values()].sort((a, b) =>
+      b.points - a.points || b.wins - a.wins || a.name.localeCompare(b.name)
+    );
+    return res.json({
+      tournamentId: tournament.id,
+      pointsSystem: { win: 2, tie: 1, noResult: 1, loss: 0 },
+      standings,
+      note: 'Only completed fixtures linked to completed two-innings match centres are scored. Net run rate is not calculated.',
+    });
+  });
+
   app.post('/api/tournaments/:id/fixtures', requireAuth, requireRole('admin'), (req, res) => {
     const tournament = db.getTournament(req.params.id);
     if (!tournament) return res.status(404).json({ error: 'Tournament not found' });
