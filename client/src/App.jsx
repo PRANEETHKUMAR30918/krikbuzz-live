@@ -21,6 +21,7 @@ import { InningsSummaryCard } from './components/InningsSummaryCard.jsx';
 import { AdminControls } from './components/AdminControls.jsx';
 import { AuthModal } from './components/AuthModal.jsx';
 import { MatchIntelligence } from './components/MatchIntelligence.jsx';
+import { FanPollPanel } from './components/FanPollPanel.jsx';
 
 export default function App() {
   const [matches, setMatches] = useState([]);
@@ -33,6 +34,7 @@ export default function App() {
   const [chatMessages, setChatMessages] = useState([]);
   const [inningsSummaries, setInningsSummaries] = useState([]);
   const [intelligence, setIntelligence] = useState(null);
+  const [poll, setPoll] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isOfflineCached, setIsOfflineCached] = useState(false);
@@ -150,6 +152,14 @@ export default function App() {
     return () => { cancelled = true; };
   }, [selectedMatchId, match?.lastSeq, match?.cycle, match?.innings, match?.status]);
 
+  useEffect(() => {
+    let cancelled = false;
+    api.getPoll(selectedMatchId)
+      .then((result) => { if (!cancelled) setPoll(result.poll || null); })
+      .catch(() => { if (!cancelled) setPoll(null); });
+    return () => { cancelled = true; };
+  }, [selectedMatchId, user?.id, match?.cycle]);
+
   // Fetch user's predictions when authenticated or match changes
   const refreshMyPredictions = useCallback(async () => {
     if (!user || !selectedMatchId) {
@@ -233,6 +243,9 @@ export default function App() {
         return [...prev, message].slice(-100);
       });
     },
+    onPoll: (updatedPoll) => {
+      if (updatedPoll) setPoll(updatedPoll);
+    },
     onLeaderboard: (lb) => {
       if (Array.isArray(lb)) {
         setLeaderboard(lb);
@@ -288,6 +301,11 @@ export default function App() {
     setMyPredictions((prev) => [res.prediction, ...prev]);
     const lb = await api.getLeaderboard(selectedMatchId);
     setLeaderboard(lb.leaderboard || []);
+  }
+
+  async function handleVotePoll(optionIndex) {
+    const result = await api.votePoll(selectedMatchId, optionIndex);
+    setPoll(result.poll);
   }
 
   async function handleSendChat(text) {
@@ -374,6 +392,12 @@ export default function App() {
               )}
 
               <MatchIntelligence data={intelligence} loading={!intelligence && Boolean(match)} />
+              <FanPollPanel
+                poll={poll}
+                user={user}
+                onVote={handleVotePoll}
+                onOpenAuth={() => setAuthModalOpen(true)}
+              />
 
               {inningsSummaries.length > 0 && (
                 <InningsSummaryCard summaries={inningsSummaries} />
