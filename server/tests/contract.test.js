@@ -449,6 +449,56 @@ test('contract: WebSocket rejects malformed, duplicate, and future replay cursor
 });
 
 
+
+test('bootstrap returns complete active-cycle history and replays deliveries after its cursor', async () => {
+  // More than the former 5,000-row initial-history limit.
+  for (let i = 0; i < 5005; i++) {
+    ctx.db.insertBall({
+      matchId: 'demo',
+      innings: 1,
+      over: 1,
+      ballInOver: (i % 6) + 1,
+      isLegal: true,
+      batterRuns: 0,
+      extras: 0,
+      totalRuns: 0,
+      isWicket: false,
+      batter: 'History Batter',
+      nonStriker: 'History Partner',
+      bowler: 'History Bowler',
+      commentary: 'History regression fixture',
+    });
+  }
+
+  const bootstrap = await req('/api/matches/demo/bootstrap');
+  assert.equal(bootstrap.status, 200);
+  assert.ok(bootstrap.data.balls.length > 5000);
+  assert.ok(bootstrap.data.balls.every((ball) => ball.cycle === bootstrap.data.cycle));
+  assert.equal(bootstrap.data.lastSeq, bootstrap.data.match.lastSeq);
+
+  // A ball committed after bootstrap but before the first WS connection must replay.
+  const adminLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { email: ctx.config.adminEmail, password: ctx.config.adminPassword },
+  });
+  const simulated = await req('/api/matches/demo/simulate', {
+    method: 'POST',
+    token: adminLogin.data.token,
+    body: { runs: 3 },
+  });
+  assert.equal(simulated.status, 201);
+
+  const socket = await connectWs(`?matchId=demo&since=${bootstrap.data.lastSeq}`);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(
+    socket.messages.some((frame) =>
+      frame.msg.type === 'ball' && frame.msg.seq === simulated.data.ball.seq
+    ),
+    'the initial WebSocket connection must replay a ball committed after bootstrap'
+  );
+  socket.ws.close();
+});
+
 test('contract: authentication endpoints enforce an IP-based retry window', async () => {
   let limited = null;
   for (let attempt = 0; attempt < ctx.config.authRateLimitMax + 3; attempt++) {
