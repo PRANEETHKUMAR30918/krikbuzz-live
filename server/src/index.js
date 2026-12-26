@@ -19,7 +19,7 @@ export async function startServer(configOverrides = {}) {
   const wsHub = createWsHub({ server, db, pubsub });
   // Do not accept HTTP/WS traffic until cross-instance event subscription is ready.
   await wsHub.ready;
-  const simulator = createSimulator({ db, wsHub, aiService, config, pushService });
+  const simulator = createSimulator({ db, wsHub, aiService, config, pushService, pubsub });
   const { app, chatLimiter, authLimiter } = createApp({
     db,
     config,
