@@ -80,6 +80,7 @@ export const api = {
   me: () => request('/api/auth/me'),
   listMatches: () => request('/api/matches'),
   getMatch: (id) => request(`/api/matches/${encodeURIComponent(id)}`),
+  getMatchBootstrap: (id) => request(`/api/matches/${encodeURIComponent(id)}/bootstrap`),
   getBallsSince: (id, since = 0) => {
     if (!Number.isSafeInteger(since) || since < 0) {
       throw new RangeError('since must be a non-negative safe integer');
