@@ -364,11 +364,20 @@ export default function App() {
 
               {/* Desktop left tabs */}
               <div className="hidden lg:block space-y-3">
-                <div className="flex gap-1.5 rounded-xl bg-pitch-900 p-1 border border-slate-800 w-fit" role="tablist">
+                <div
+                  className="flex gap-1.5 rounded-xl bg-pitch-900 p-1 border border-slate-800 w-fit"
+                  role="tablist"
+                  aria-label="Match feed views"
+                  onKeyDown={(event) => moveTabFocus(event, ['feed', 'scorecard'])}
+                >
                   <button
                     type="button"
                     role="tab"
+                    id="left-tab-feed"
+                    data-tab-id="feed"
+                    aria-controls="left-tab-panel"
                     aria-selected={leftTab === 'feed'}
+                    tabIndex={leftTab === 'feed' ? 0 : -1}
                     onClick={() => setLeftTab('feed')}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                       leftTab === 'feed'
@@ -382,7 +391,11 @@ export default function App() {
                   <button
                     type="button"
                     role="tab"
+                    id="left-tab-scorecard"
+                    data-tab-id="scorecard"
+                    aria-controls="left-tab-panel"
                     aria-selected={leftTab === 'scorecard'}
+                    tabIndex={leftTab === 'scorecard' ? 0 : -1}
                     onClick={() => setLeftTab('scorecard')}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                       leftTab === 'scorecard'
@@ -395,11 +408,18 @@ export default function App() {
                   </button>
                 </div>
 
-                {leftTab === 'feed' ? (
-                  <BallFeed balls={balls} loading={loading} />
-                ) : (
-                  <ScorecardTab key={selectedMatchId} match={match} />
-                )}
+                <div
+                  role="tabpanel"
+                  id="left-tab-panel"
+                  aria-labelledby={leftTab === 'feed' ? 'left-tab-feed' : 'left-tab-scorecard'}
+                  tabIndex={0}
+                >
+                  {leftTab === 'feed' ? (
+                    <BallFeed balls={balls} loading={loading} />
+                  ) : (
+                    <ScorecardTab key={selectedMatchId} match={match} />
+                  )}
+                </div>
               </div>
 
               {/* Mobile active tab view */}
@@ -435,13 +455,18 @@ export default function App() {
               <div
                 role="tablist"
                 aria-label="Interactive panels"
+                onKeyDown={(event) => moveTabFocus(event, ['predict', 'chat', 'ask'])}
                 className="grid grid-cols-3 gap-1 rounded-xl bg-pitch-900 p-1 border border-slate-800"
               >
                 <button
                   type="button"
                   role="tab"
+                  id="right-tab-predict"
+                  data-tab-id="predict"
+                  aria-controls="right-tab-panel"
                   aria-selected={rightTab === 'predict'}
-                  onClick={() => setRightTab('predict')}
+                  tabIndex={rightTab === 'predict' ? 0 : -1}
+                  onClick={() => setRightTab('predict')
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
                     rightTab === 'predict'
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
@@ -454,8 +479,12 @@ export default function App() {
                 <button
                   type="button"
                   role="tab"
+                  id="right-tab-chat"
+                  data-tab-id="chat"
+                  aria-controls="right-tab-panel"
                   aria-selected={rightTab === 'chat'}
-                  onClick={() => setRightTab('chat')}
+                  tabIndex={rightTab === 'chat' ? 0 : -1}
+                  onClick={() => setRightTab('chat')
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
                     rightTab === 'chat'
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
@@ -468,8 +497,12 @@ export default function App() {
                 <button
                   type="button"
                   role="tab"
+                  id="right-tab-ask"
+                  data-tab-id="ask"
+                  aria-controls="right-tab-panel"
                   aria-selected={rightTab === 'ask'}
-                  onClick={() => setRightTab('ask')}
+                  tabIndex={rightTab === 'ask' ? 0 : -1}
+                  onClick={() => setRightTab('ask')
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
                     rightTab === 'ask'
                       ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
@@ -481,6 +514,12 @@ export default function App() {
                 </button>
               </div>
 
+              <div
+                role="tabpanel"
+                id="right-tab-panel"
+                aria-labelledby={`right-tab-${rightTab}`}
+                tabIndex={0}
+              >
               {rightTab === 'predict' && (
                 <PredictionsPanel
                   key={selectedMatchId}
@@ -502,6 +541,7 @@ export default function App() {
                 />
               )}
               {rightTab === 'ask' && <AskMatchPanel key={selectedMatchId} onAskMatch={handleAskMatch} />}
+              </div>
             </aside>
           </div>
         )}
@@ -547,6 +587,24 @@ export default function App() {
       />
     </div>
   );
+}
+
+function moveTabFocus(event, tabIds) {
+  const key = event.key;
+  if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(key)) return;
+  const tabs = Array.from(event.currentTarget.querySelectorAll('[role="tab"]'));
+  if (!tabs.length) return;
+  const currentIndex = tabs.indexOf(document.activeElement);
+  const startIndex = currentIndex < 0 ? 0 : currentIndex;
+  const nextIndex = key === 'Home'
+    ? 0
+    : key === 'End'
+      ? tabs.length - 1
+      : (startIndex + (key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+  event.preventDefault();
+  const nextTab = tabs.find((tab) => tab.dataset.tabId === tabIds[nextIndex]);
+  nextTab?.focus();
+  nextTab?.click();
 }
 
 function computeNextOverClient(state, maxOvers) {
