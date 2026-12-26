@@ -109,6 +109,15 @@ export const api = {
       method: 'POST',
       body: { text },
     }),
+  getPushPublicKey: () => request('/api/push/public-key'),
+  subscribePush: (matchId, subscription) => request('/api/push/subscribe', {
+    method: 'POST',
+    body: { matchId, subscription },
+  }),
+  unsubscribePush: (endpoint) => request('/api/push/subscribe', {
+    method: 'DELETE',
+    body: { endpoint },
+  }),
   askMatch: (id, question) =>
     request(`/api/matches/${encodeURIComponent(id)}/ask`, {
       method: 'POST',
