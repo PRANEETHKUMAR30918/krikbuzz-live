@@ -10,6 +10,7 @@ import {
 } from './api.js';
 import { useMatchSocket } from './hooks/useMatchSocket.js';
 import { useNotifications } from './hooks/useNotifications.js';
+import { useMatchSounds } from './hooks/useMatchSounds.js';
 import { Header } from './components/Header.jsx';
 import { Scoreboard } from './components/Scoreboard.jsx';
 import { BallFeed } from './components/BallFeed.jsx';
@@ -66,6 +67,7 @@ export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const notif = useNotifications(user, selectedMatchId);
+  const matchSounds = useMatchSounds();
 
   // Restore / verify stored token on boot
   useEffect(() => {
@@ -235,6 +237,7 @@ export default function App() {
       setChatMessages(Array.isArray(msg.chatHistory) ? msg.chatHistory : []);
     },
     onBall: (msg) => {
+      matchSounds.playBallEvent(msg);
       setFlashKey((k) => k + 1);
       setBalls((prev) => {
         if (prev.some((b) => b.seq === msg.seq)) return prev;
@@ -409,6 +412,8 @@ export default function App() {
         notifPushEnabled={notif.pushEnabled}
         notifPushError={notif.pushError}
         onToggleNotif={notif.toggle}
+        soundEnabled={matchSounds.enabled}
+        onToggleSound={matchSounds.toggle}
       />
 
       <nav aria-label="Main navigation" className="sticky top-[53px] z-20 border-b border-slate-800/70 bg-pitch-950/95 backdrop-blur-md">
