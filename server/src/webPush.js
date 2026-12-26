@@ -25,19 +25,22 @@ function vapidPrivateKey(config) {
   if (publicBytes.length !== 65 || privateBytes.length !== 32 || publicBytes[0] !== 4) {
     throw new Error('VAPID keys must be base64url-encoded P-256 public (65-byte) and private (32-byte) keys');
   }
-  return {
-    publicBytes,
-    key: crypto.createPrivateKey({
-      key: {
-        kty: 'EC',
-        crv: 'P-256',
-        x: b64url(publicBytes.subarray(1, 33)),
-        y: b64url(publicBytes.subarray(33, 65)),
-        d: b64url(privateBytes),
-      },
-      format: 'jwk',
-    }),
-  };
+  const key = crypto.createPrivateKey({
+    key: {
+      kty: 'EC',
+      crv: 'P-256',
+      x: b64url(publicBytes.subarray(1, 33)),
+      y: b64url(publicBytes.subarray(33, 65)),
+      d: b64url(privateBytes),
+    },
+    format: 'jwk',
+  });
+  const derived = crypto.createPublicKey(key).export({ format: 'jwk' });
+  if (derived.x !== b64url(publicBytes.subarray(1, 33)) ||
+      derived.y !== b64url(publicBytes.subarray(33, 65))) {
+    throw new Error('VAPID public and private keys do not form a matching pair');
+  }
+  return { publicBytes, key };
 }
 
 function createVapidToken(endpoint, config) {
@@ -88,7 +91,8 @@ export function validatePushSubscription(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   try {
     const endpoint = new URL(value.endpoint);
-    return endpoint.protocol === 'https:' &&
+    return typeof value.endpoint === 'string' && value.endpoint.length <= 2048 &&
+      !endpoint.username && !endpoint.password && endpoint.protocol === 'https:' &&
       typeof value.keys?.p256dh === 'string' &&
       typeof value.keys?.auth === 'string' &&
       fromB64url(value.keys.p256dh).length === 65 &&
@@ -99,7 +103,8 @@ export function validatePushSubscription(value) {
 }
 
 export function createWebPushService(config, db) {
-  const enabled = Boolean(config.vapidPublicKey && config.vapidPrivateKey && config.vapidSubject);
+  const enabled = Boolean(config.vapidPublicKey && config.vapidPrivateKey &&
+    typeof config.vapidSubject === 'string' && /^(mailto:|https:\/\/)/i.test(config.vapidSubject));
   let vapid = null;
   if (enabled) vapid = vapidPrivateKey(config);
 
