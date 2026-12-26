@@ -144,6 +144,21 @@ export function createDatabase(config) {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
       UNIQUE(poll_id, user_id)
     );
+
+    CREATE TABLE IF NOT EXISTS match_snapshots (
+      id TEXT PRIMARY KEY,
+      match_id TEXT NOT NULL,
+      cycle INTEGER NOT NULL,
+      seq INTEGER NOT NULL,
+      innings INTEGER NOT NULL,
+      snapshot_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
+      UNIQUE(match_id, cycle, seq)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_snapshots_match_cycle_seq
+      ON match_snapshots(match_id, cycle, seq);
   `);
 
   function seed() {
@@ -742,6 +757,40 @@ export function createDatabase(config) {
         userRole: r.user_role,
         text: r.text,
         createdAt: r.created_at,
+      }));
+    },
+
+    // Immutable over-boundary snapshots for fast timeline hydration and audit.
+    saveMatchSnapshot({ matchId, cycle, seq, innings, state }) {
+      const id = `snap-${matchId}-${cycle}-${seq}`;
+      const createdAt = new Date().toISOString();
+      const snapshot = {
+        innings: state.innings,
+        target: state.target,
+        resultText: state.resultText,
+        battingTeam: state.battingTeam?.shortName || null,
+        bowlingTeam: state.bowlingTeam?.shortName || null,
+        innings1: state.innings1,
+        innings2: state.innings2,
+      };
+      db.prepare(
+        'INSERT OR IGNORE INTO match_snapshots (id, match_id, cycle, seq, innings, snapshot_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      ).run(id, matchId, cycle, seq, innings, JSON.stringify(snapshot), createdAt);
+      return { id, matchId, cycle, seq, innings, snapshot, createdAt };
+    },
+
+    getMatchSnapshots(matchId, cycle = null) {
+      const rows = cycle === null
+        ? db.prepare('SELECT * FROM match_snapshots WHERE match_id = ? ORDER BY cycle DESC, seq DESC LIMIT 100').all(matchId)
+        : db.prepare('SELECT * FROM match_snapshots WHERE match_id = ? AND cycle = ? ORDER BY seq ASC').all(matchId, cycle);
+      return rows.map((row) => ({
+        id: row.id,
+        matchId: row.match_id,
+        cycle: row.cycle,
+        seq: row.seq,
+        innings: row.innings,
+        snapshot: JSON.parse(row.snapshot_json),
+        createdAt: row.created_at,
       }));
     },
 
