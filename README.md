@@ -21,6 +21,9 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 
 ### Additional capabilities
 
+- **Cricket discovery homepage:** searchable match cards, live/upcoming/results filters, locally persisted followed matches, and responsive navigation between Home and Match Centre.
+- **Team and player directories:** discover teams and listed squad members from available match metadata, with links back to relevant match context. These directories do not fabricate career statistics or tournament records.
+
 - AI-generated innings summaries with three highlights (with deterministic fallback).
 - **Wicket alerts:** foreground browser notifications plus optional authenticated background Web Push using VAPID and encrypted `aes128gcm` payloads. Background push requires HTTPS and server-side VAPID keys.
 - Offline PWA shell and cached match/ball data.
