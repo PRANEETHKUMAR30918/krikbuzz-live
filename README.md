@@ -221,3 +221,52 @@ node server/scripts/calibrate-win-probability.js data/win-probability-history.js
 ```
 
 Each input row contains `matchId`, `probability` (the pre-outcome heuristic probability from 0 to 1), and `outcome` (1 for a successful chase, 0 otherwise). The builder uses one snapshot per over to reduce within-match dependence. Do not use synthetic, simulated, or duplicate delivery-level rows as historical evidence. Cricsheet source data is ODC-By; preserve attribution. The generated artifact is not automatically enabled; set `WIN_PROBABILITY_CALIBRATION_FILE` only after verifying the dataset provenance and holdout improvement. No real historical dataset is bundled with this repository, so the live default remains explicitly uncalibrated.
+
+## Render production hardening and verification
+
+### Persistent SQLite volume (single application instance)
+
+The application currently uses SQLite at runtime; PostgreSQL is migration groundwork, not an active runtime adapter. In Render, attach a persistent disk to the web service with mount path `/app/data` (1 GB is sufficient for this demo), then set:
+
+```env
+DB_PATH=/app/data/krikbuzz.db
+PERSISTENT_DATA_DIR=/app/data
+REQUIRE_PERSISTENT_DB=true
+```
+
+The application now refuses to start when the required persistent directory is missing from configuration or `DB_PATH` is outside it. This validates the configured path, **not the existence/health of a Render disk**; verify the disk attachment in the Render dashboard and retain backups. Keep exactly one web-service instance while SQLite is the runtime database. Do not scale the service horizontally: Redis does not make separate SQLite files a shared database.
+
+### Redis-backed fan-out
+
+Create a Render Redis/Key Value instance and set its internal connection URL as `REDIS_URL` on the web service. Also set:
+
+```env
+REDIS_REQUIRED=true
+```
+
+With this flag, startup refuses to use process-local memory when `REDIS_URL` is missing. The startup log must say `Pub/Sub Mode: redis`. Redis supports cross-process WebSocket fan-out, shared rate limits and simulator leader election; it does not replace the SQLite persistence layer. Keep one application instance until a shared PostgreSQL runtime is implemented.
+
+### Live WebSocket fan-out measurement
+
+After deployment, run from a machine with network access to the public Render URL:
+
+```bash
+npm ci --prefix server
+node server/scripts/benchmark-live-ws.js https://krikbuzz-live-1-70q5.onrender.com 50 10
+```
+
+The script opens 50 simultaneous WebSocket clients and measures earliest-to-latest receipt spread for 10 live balls. It fails if any target ball misses a client or if the maximum client-to-client spread reaches 1,000 ms. This is a useful production smoke benchmark, **not a full load test**: it measures client receipt spread, not server-publication-to-first-client latency, and must be run from a stable external host. Save the JSON output with the submission evidence; do not claim the threshold passed until a real run reports `"pass": true`.
+
+### AI commentary behavior for the walkthrough
+
+A deterministic, ball-grounded line is attached to each persisted ball and broadcast immediately; the live feed never waits for Gemini. Gemini commentary is requested asynchronously and can replace the fallback through a later `commentary_update` event only when its response passes the current-ball grounding checks. If Gemini times out or returns an unsupported claim, the deterministic line remains. This design prioritizes score delivery correctness over model latency. Verify remote AI success through the admin AI metrics; a configured API key alone is not proof of a successful provider call.
+
+### Secret scanning and repository age
+
+A GitHub Actions workflow now runs Gitleaks against the complete Git history (`fetch-depth: 0`) on pushes, pull requests and manual dispatch. Review the workflow result before submission. A clean scan reduces risk but does not prove that a previously exposed key has been revoked; rotate any credential ever committed, even if the offending commit was later amended or deleted.
+
+Confirm the repository creation timestamp in GitHub repository metadata and compare it with the challenge's 21 Dec 2026, 00:00 IST eligibility cutoff. The creation date cannot be changed by adding a new commit.
+
+### PostgreSQL status
+
+PostgreSQL migrations and SQLite import tooling are tested in CI, but the live application database adapter is still SQLite. Do not set `DATABASE_URL` or claim PostgreSQL runtime support. A real PostgreSQL adapter is a separate engineering migration and should not be rushed into the submission build without transactional, migration, and end-to-end testing.
