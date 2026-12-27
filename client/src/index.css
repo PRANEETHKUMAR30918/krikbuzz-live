@@ -61,3 +61,12 @@
 .animate-score-flash {
   animation: scoreFlash 0.8s ease-out;
 }
+
+
+/* WCAG AA text contrast on the dark match-centre surfaces. */
+@layer utilities {
+  .text-slate-500,
+  .text-slate-600 {
+    color: #94a3b8;
+  }
+}

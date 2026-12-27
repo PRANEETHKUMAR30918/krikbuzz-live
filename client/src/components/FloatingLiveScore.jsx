@@ -9,7 +9,6 @@ export function FloatingLiveScore({ matches = [], onOpenMatch }) {
     <button
       type="button"
       onClick={() => onOpenMatch?.(match.id)}
-      aria-label={`Open live score: ${match.teamA?.shortName || 'Team A'} versus ${match.teamB?.shortName || 'Team B'}`}
       className="fixed bottom-5 right-3 z-40 flex max-w-[calc(100vw-1.5rem)] items-center gap-3 rounded-2xl border border-emerald-500/40 bg-pitch-900/95 px-3 py-2.5 text-left shadow-2xl shadow-black/40 backdrop-blur-md transition hover:border-emerald-400 sm:bottom-6 sm:right-6"
     >
       <span className="relative flex h-2.5 w-2.5 shrink-0">
