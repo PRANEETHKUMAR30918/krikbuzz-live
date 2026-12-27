@@ -64,7 +64,7 @@ export function Header({
               Krikbuzz <span className="text-emerald-400">Live</span>
             </h1>
             <p className="hidden sm:block text-[11px] text-slate-400 mt-0.5">
-              Real-time AI Match Centre
+              Real-time Cricket Match Centre
             </p>
           </div>
         </div>
