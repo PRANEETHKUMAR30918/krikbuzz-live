@@ -33,7 +33,7 @@ export function loadConfig(overrides = {}) {
     fanName: process.env.FAN_NAME || 'Rohit Fan',
     demoLoginEnabled: process.env.DEMO_LOGIN_ENABLED !== 'false',
     simulatorEnabled: process.env.SIMULATOR_ENABLED !== 'false',
-    simulatorIntervalMs: Number(process.env.SIMULATOR_INTERVAL_MS || 2500),
+    simulatorIntervalMs: Number(process.env.SIMULATOR_INTERVAL_MS || 2000),
     demoOvers: Number(process.env.DEMO_OVERS || 5),
     redisUrl: process.env.REDIS_URL || '',
     corsOrigin: process.env.CORS_ORIGIN || '*',
@@ -70,8 +70,8 @@ export function loadConfig(overrides = {}) {
   if (!Number.isInteger(config.demoOvers) || config.demoOvers < 1 || config.demoOvers > 50) {
     throw new Error('DEMO_OVERS must be an integer between 1 and 50');
   }
-  if (!Number.isFinite(config.simulatorIntervalMs) || config.simulatorIntervalMs < 500) {
-    throw new Error('SIMULATOR_INTERVAL_MS must be at least 500');
+  if (!Number.isInteger(config.simulatorIntervalMs) || config.simulatorIntervalMs < 500 || config.simulatorIntervalMs > 3000) {
+    throw new Error('SIMULATOR_INTERVAL_MS must be an integer between 500 and 3000 to meet the live demo cadence');
   }
   for (const [name, value] of [
     ['CHAT_RATE_LIMIT_MAX', config.chatRateLimitMax],
