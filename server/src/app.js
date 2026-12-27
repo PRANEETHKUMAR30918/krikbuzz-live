@@ -892,9 +892,9 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       const updatedMatch = db.getMatch(match.id);
       const correctedDeliveries = db.getCycleBalls(match.id, match.cycle);
       const correctedState = computeMatchState(updatedMatch, correctedDeliveries);
-      const event = { type: 'score_correction', matchId: match.id, cycle: match.cycle, seq: result.ball.seq, ball: result.ball, matchState: correctedState, correction: result.correction };
+      const event = { type: 'score_correction', matchId: match.id, cycle: match.cycle, seq: result.ball.seq, ball: result.ball, matchState: correctedState };
       await wsHub.broadcast(event);
-      return res.json({ ...event, audit: 'immutable' });
+      return res.json({ ...event, correction: result.correction, audit: 'immutable' });
     } catch (error) {
       const conflicts = { DELIVERY_NOT_FOUND: 'Delivery not found', ONLY_LATEST_DELIVERY_CAN_BE_CORRECTED: 'Only the latest delivery in the active cycle can be corrected', SETTLED_PREDICTIONS_PREVENT_CORRECTION: 'This over has settled fan predictions and cannot be corrected' };
       if (conflicts[error.message]) return res.status(409).json({ error: conflicts[error.message] });
