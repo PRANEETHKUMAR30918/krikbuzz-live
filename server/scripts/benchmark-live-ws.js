@@ -44,7 +44,12 @@ for (let i = 0; i < clientCount; i += 1) {
     const seq = Number(message.seq);
     if (!Number.isSafeInteger(seq) || seq <= (baselines.get(i) ?? Number.MAX_SAFE_INTEGER)) return;
     if (!arrivals.has(seq)) arrivals.set(seq, new Map());
-    arrivals.get(seq).set(i, performance.now());
+    const receivedAt = performance.now();
+    const serverTimestamp = Date.parse(message.timestamp);
+    arrivals.get(seq).set(i, {
+      receivedAt,
+      endToEndMs: Number.isFinite(serverTimestamp) ? Date.now() - serverTimestamp : null,
+    });
   });
   socket.on('error', (error) => rejectReady(error));
 }
@@ -67,21 +72,30 @@ try {
     throw new Error(`Only ${complete.length}/${targetBalls} balls reached all ${clientCount} clients before timeout.`);
   }
   const spreads = complete.map(([seq, clients]) => {
-    const times = [...clients.values()];
-    return { seq, spreadMs: Math.max(...times) - Math.min(...times) };
+    const samples = [...clients.values()];
+    const times = samples.map((sample) => sample.receivedAt);
+    const latencies = samples.map((sample) => sample.endToEndMs).filter(Number.isFinite);
+    return {
+      seq,
+      spreadMs: Math.max(...times) - Math.min(...times),
+      maxEndToEndMs: latencies.length === clientCount ? Math.max(...latencies) : null,
+    };
   });
   const sorted = spreads.map((x) => x.spreadMs).sort((a, b) => a - b);
   const p95 = sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)];
   const max = Math.max(...sorted);
+  const endToEnd = spreads.map((x) => x.maxEndToEndMs).filter(Number.isFinite);
+  const maxEndToEnd = endToEnd.length === spreads.length ? Math.max(...endToEnd) : null;
   console.log(JSON.stringify({
     target: { clients: clientCount, balls: targetBalls },
     received: complete.length,
     missingClientsOrBalls: 0,
     fanoutSpreadMs: { p50: Number(sorted[Math.floor(sorted.length * 0.5)].toFixed(2)), p95: Number(p95.toFixed(2)), max: Number(max.toFixed(2)) },
+    serverTimestampToClientMs: maxEndToEnd === null ? null : { max: Number(maxEndToEnd.toFixed(2)) },
     thresholdMs: 1000,
-    pass: max < 1000,
-    note: 'Spread measures earliest-to-latest client receipt for each ball; it does not measure server publication-to-first-client latency.',
-    samples: spreads.map((x) => ({ seq: x.seq, spreadMs: Number(x.spreadMs.toFixed(2)) })),
+    pass: max < 1000 && maxEndToEnd !== null && maxEndToEnd < 1000,
+    note: 'Server-timestamp-to-client latency assumes synchronized Render and benchmark-host clocks. Fan-out spread is earliest-to-latest client receipt.',
+    samples: spreads.map((x) => ({ seq: x.seq, spreadMs: Number(x.spreadMs.toFixed(2)), maxEndToEndMs: x.maxEndToEndMs === null ? null : Number(x.maxEndToEndMs.toFixed(2)) })),
   }, null, 2));
   if (max >= 1000) process.exitCode = 1;
 } finally {
