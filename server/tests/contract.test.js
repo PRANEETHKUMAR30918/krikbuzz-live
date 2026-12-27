@@ -606,7 +606,7 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
     body: { runs: 1, extraType: 'wide', isWicket: true, wicketType: 'hit wicket',
       batter: 'Rajat Patidar', nonStriker: 'Liam Livingstone', bowler: 'Jasprit Bumrah' },
   });
-  assert.equal(wideHitWicket.status, 201);
+  assert.equal(wideHitWicket.status, 201, JSON.stringify(wideHitWicket.data));
   assert.equal(wideHitWicket.data.ball.wicketType, 'hit wicket');
   assert.equal(wideHitWicket.data.ball.isLegal, false);
 
