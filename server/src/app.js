@@ -19,6 +19,7 @@ import { moderateMessage } from './moderation.js';
 import { calculateChaseProbability, buildWhatIfScenarios } from './intelligence.js';
 import { buildMatchAnalytics, calculateNetRunRate } from './analytics.js';
 import { validatePushSubscription } from './webPush.js';
+import { buildMatchReportCsv } from './reporting.js';
 
 export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pushService }) {
   const app = express();
@@ -560,6 +561,19 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       cycle: match.cycle,
       analytics: buildMatchAnalytics(balls),
     });
+  });
+
+  // Downloadable, delivery-grounded CSV report. Formula-like text is neutralized by reporting.js.
+  app.get('/api/matches/:id/report.csv', (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const deliveries = db.getCycleBalls(match.id, match.cycle);
+    const state = computeMatchState(match, deliveries);
+    const csv = buildMatchReportCsv(match, deliveries, state);
+    const safeId = String(match.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="krikbuzz-${safeId}-cycle-${match.cycle}.csv"`);
+    return res.send(csv);
   });
 
   // Deterministic, transparent match intelligence (not a calibrated prediction).
