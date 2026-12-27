@@ -1163,12 +1163,15 @@ test('delivery correction: admin-only, latest-ball guard, immutable audit, and r
 
   const corrected = await req(
     `/api/admin/matches/rcb-mi/deliveries/${second.data.ball.id}/correct`,
-    { method: 'POST', token, body: { runs: 4, isWicket: false, reason: 'Correct scorer entry' } },
+    { method: 'POST', token, body: { runs: 2, extraType: 'noball', isWicket: true, wicketType: 'run out', reason: 'Correct scorer entry' } },
   );
   assert.equal(corrected.status, 200);
-  assert.equal(corrected.data.ball.totalRuns, 4);
+  assert.equal(corrected.data.ball.totalRuns, 3);
   assert.equal(corrected.data.correction.before.totalRuns, 2);
-  assert.equal(corrected.data.correction.after.totalRuns, 4);
+  assert.equal(corrected.data.correction.after.totalRuns, 3);
+  assert.equal(corrected.data.ball.isWicket, true);
+  assert.equal(corrected.data.ball.extraType, 'noball');
+  assert.equal(corrected.data.ball.batterRuns, 2);
   assert.equal(corrected.data.audit, 'immutable');
 
   const history = await req('/api/admin/matches/rcb-mi/corrections', { token });
