@@ -255,7 +255,7 @@ npm ci --prefix server
 node server/scripts/benchmark-live-ws.js https://krikbuzz-live-1-70q5.onrender.com 50 10
 ```
 
-The script opens 50 simultaneous WebSocket clients and measures earliest-to-latest receipt spread for 10 live balls. It fails if any target ball misses a client or if the maximum client-to-client spread reaches 1,000 ms. This is a useful production smoke benchmark, **not a full load test**: it measures client receipt spread, not server-publication-to-first-client latency, and must be run from a stable external host. Save the JSON output with the submission evidence; do not claim the threshold passed until a real run reports `"pass": true`.
+The script opens 50 simultaneous WebSocket clients and measures earliest-to-latest receipt spread plus server-ball-timestamp-to-client receipt latency for 10 live balls. It fails if any target ball misses a client or either maximum latency reaches 1,000 ms. The timestamp metric assumes the Render host and benchmark machine clocks are synchronized. This is a useful production smoke benchmark, **not a full sustained load test**; run it from a stable external host. Save the JSON output with the submission evidence; do not claim the threshold passed until a real run reports `"pass": true`.
 
 ### AI commentary behavior for the walkthrough
 
