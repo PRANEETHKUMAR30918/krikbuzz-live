@@ -136,6 +136,7 @@ test('career profile aggregates batting and bowling from stored delivery rows', 
     assert.equal(profile.batting.runs, 4);
     assert.equal(profile.batting.dismissals, 1);
     assert.equal(profile.batting.average, 4);
-    assert.equal(profile.bowling.wickets, 1);
+    const bowlingProfile = db.getPlayerCareerStats(bowler);
+    assert.equal(bowlingProfile.bowling.wickets, 1);
   } finally { db.close(); }
 });
