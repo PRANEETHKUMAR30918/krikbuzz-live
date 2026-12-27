@@ -176,3 +176,24 @@ test('chat message is delivered live to a second signed-in browser', async ({ br
     await secondContext.close();
   }
 });
+
+
+test('invalid credentials keep the sign-in dialog open with a useful error', async ({ page }) => {
+  const dialog = await openSignIn(page);
+  await dialog.getByLabel('Email').fill('missing-user@e2e.krikbuzz.test');
+  await dialog.getByLabel('Password').fill('incorrect-password-123');
+  await dialog.locator('form').getByRole('button', { name: 'Log in' }).click();
+
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByRole('alert')).not.toBeEmpty();
+});
+
+test('logout clears the authenticated browser session across reloads', async ({ page }) => {
+  await signInAsDemoFan(page);
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log out' })).toHaveCount(0);
+});
