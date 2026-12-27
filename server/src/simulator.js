@@ -88,8 +88,8 @@ function rollDelivery(overrides = {}) {
         batterRuns: 0,
         extras: Math.max(1, extraRuns),
         totalRuns: Math.max(1, extraRuns),
-        isWicket: false,
-        wicketType: null,
+        isWicket,
+        wicketType: isWicket ? overrides.wicketType || 'run out' : null,
       };
     }
     if (extraType === 'noball') {
@@ -100,8 +100,8 @@ function rollDelivery(overrides = {}) {
         batterRuns: batRuns,
         extras: 1,
         totalRuns: batRuns + 1,
-        isWicket: false,
-        wicketType: null,
+        isWicket,
+        wicketType: isWicket ? overrides.wicketType || 'run out' : null,
       };
     }
     if (extraType === 'bye' || extraType === 'legbye') {
@@ -112,8 +112,8 @@ function rollDelivery(overrides = {}) {
         batterRuns: 0,
         extras: Math.max(1, byeRuns),
         totalRuns: Math.max(1, byeRuns),
-        isWicket: false,
-        wicketType: null,
+        isWicket,
+        wicketType: isWicket ? overrides.wicketType || 'run out' : null,
       };
     }
     const batRuns = isWicket ? 0 : Math.max(0, Number(overrides.runs ?? 0));
