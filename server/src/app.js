@@ -861,6 +861,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     const wicketTypes = ['bowled', 'caught', 'lbw', 'stumped', 'run out'];
     if (body.isWicket && !wicketTypes.includes(body.wicketType)) return res.status(400).json({ error: 'A supported wicketType is required for a wicket' });
     if (body.isWicket && body.extraType) return res.status(400).json({ error: 'This correction workflow does not combine wickets with extras' });
+    if (body.isWicket && body.runs !== 0) return res.status(400).json({ error: 'Wicket corrections must have zero runs' });
     if (body.extraType && body.extraType !== 'noball' && body.runs < 1) return res.status(400).json({ error: 'Wide, bye, and leg-bye deliveries must carry at least one run' });
     const deliveries = db.getCycleBalls(match.id, match.cycle);
     const existing = deliveries.find((ball) => ball.id === req.params.ballId);
