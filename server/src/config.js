@@ -31,6 +31,7 @@ export function loadConfig(overrides = {}) {
     fanEmail: (process.env.FAN_EMAIL || 'fan@krikbuzz.live').toLowerCase(),
     fanPassword: process.env.FAN_PASSWORD || 'fan123',
     fanName: process.env.FAN_NAME || 'Rohit Fan',
+    demoLoginEnabled: process.env.DEMO_LOGIN_ENABLED !== 'false',
     simulatorEnabled: process.env.SIMULATOR_ENABLED !== 'false',
     simulatorIntervalMs: Number(process.env.SIMULATOR_INTERVAL_MS || 2500),
     demoOvers: Number(process.env.DEMO_OVERS || 5),
