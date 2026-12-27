@@ -18,7 +18,7 @@ function makeDb() {
 test('fantasy XI persists per account and match cycle and can be updated or deleted', () => {
   const db = makeDb();
   try {
-    const match = db.getMatch('demo-match');
+    const match = db.getMatch('demo');
     assert.ok(match, 'seeded demo match exists');
     const players = [...match.teamA.players, ...match.teamB.players].slice(0, 11);
     const team = db.saveFantasyTeam({
@@ -49,7 +49,7 @@ test('fantasy XI persists per account and match cycle and can be updated or dele
 test('fantasy XI rows are isolated between different users', () => {
   const db = makeDb();
   try {
-    const match = db.getMatch('demo-match');
+    const match = db.getMatch('demo');
     const players = [...match.teamA.players, ...match.teamB.players].slice(0, 11);
     db.saveFantasyTeam({
       matchId: match.id, cycle: match.cycle, userId: 'user-fan-demo',
