@@ -1,6 +1,8 @@
+import { applyIsotonicCalibration } from './calibration.js';
+
 // Transparent, deterministic match intelligence. This is a heuristic estimate,
 // not a betting model or a claim of statistical calibration.
-export function calculateChaseProbability(match, state) {
+export function calculateChaseProbability(match, state, calibrationKnots = null) {
   const innings = state?.innings2;
   if (!innings || state.innings !== 2 || state.target == null) {
     return {
@@ -51,14 +53,18 @@ export function calculateChaseProbability(match, state) {
   const z = (expectedRemainingRuns - runsNeeded) / uncertainty;
   const probability = 100 / (1 + Math.exp(-z));
   const bounded = Math.round(Math.max(1, Math.min(99, probability)));
+  const calibrated = Array.isArray(calibrationKnots) && calibrationKnots.length
+    ? Math.round(applyIsotonicCalibration(bounded / 100, calibrationKnots) * 100)
+    : bounded;
 
   return {
     available: true,
     battingTeam: match.teamB.shortName,
     bowlingTeam: match.teamA.shortName,
-    battingWinProbability: bounded,
+    battingWinProbability: calibrated,
     status: 'in-progress',
-    method: 'heuristic-v1',
+    method: calibrationKnots?.length ? 'isotonic-regression-match-grouped-v1' : 'heuristic-v1',
+    calibrationApplied: Boolean(calibrationKnots?.length),
     factors: {
       runsNeeded,
       ballsRemaining,
@@ -70,8 +76,8 @@ export function calculateChaseProbability(match, state) {
   };
 }
 
-export function buildWhatIfScenarios(match, state) {
-  const current = calculateChaseProbability(match, state);
+export function buildWhatIfScenarios(match, state, calibrationKnots = null) {
+  const current = calculateChaseProbability(match, state, calibrationKnots);
   if (!current.available || current.status !== 'in-progress') return [];
   const { runsNeeded, ballsRemaining, wicketsRemaining } = current.factors;
   const balls = Math.min(6, ballsRemaining);
@@ -92,7 +98,10 @@ export function buildWhatIfScenarios(match, state) {
       const baseline = Math.max(0.55, Math.min(2.1, current.factors.currentRunRate / 6 * 0.58 + Math.max(0.65, 1.35 - (10 - wicketsAfter) * 0.055) * 0.42));
       const expected = baseline * remainingAfter;
       const uncertainty = Math.sqrt(Math.max(4, remainingAfter * (1.55 + (10 - wicketsAfter) * 0.08)));
-      probability = Math.round(Math.max(1, Math.min(99, 100 / (1 + Math.exp(-(expected - needAfter) / uncertainty)))));
+      const rawProbability = Math.max(1, Math.min(99, 100 / (1 + Math.exp(-(expected - needAfter) / uncertainty))));
+      probability = calibrationKnots?.length
+        ? Math.round(applyIsotonicCalibration(rawProbability / 100, calibrationKnots) * 100)
+        : Math.round(rawProbability);
     }
     return {
       ...scenario,

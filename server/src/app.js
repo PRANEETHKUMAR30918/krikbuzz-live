@@ -22,7 +22,7 @@ import { validatePushSubscription } from './webPush.js';
 import { buildMatchReportCsv } from './reporting.js';
 import { buildMatchScoreAudit } from './scoreAudit.js';
 
-export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pushService }) {
+export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pushService, winProbabilityCalibration = null }) {
   const app = express();
   const { optionalAuth, requireAuth, requireRole } = createAuthMiddleware({
     db,
@@ -643,14 +643,17 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     if (!match) return res.status(404).json({ error: 'Match not found' });
     const cycleBalls = db.getCycleBalls(match.id, match.cycle);
     const state = computeMatchState(match, cycleBalls);
-    const probability = calculateChaseProbability(match, state);
+    const calibrationKnots = winProbabilityCalibration?.knots || null;
+    const probability = calculateChaseProbability(match, state, calibrationKnots);
     return res.json({
       matchId: match.id,
       cycle: match.cycle,
       generatedAt: new Date().toISOString(),
       probability,
-      whatIf: buildWhatIfScenarios(match, state),
-      disclaimer: 'Heuristic estimate based on this match scorecard only. Not statistically calibrated and not betting advice.',
+      whatIf: buildWhatIfScenarios(match, state, calibrationKnots),
+      disclaimer: calibrationKnots
+        ? 'Probability is adjusted by the configured match-grouped isotonic calibration artifact. Validate its source data and holdout metrics before relying on it; not betting advice.'
+        : 'Heuristic estimate based on this match scorecard only. Not statistically calibrated and not betting advice.',
     });
   });
 

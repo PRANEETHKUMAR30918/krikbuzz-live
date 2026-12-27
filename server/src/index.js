@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import http from 'node:http';
 import { loadConfig } from './config.js';
 import { createDatabase } from './db.js';
@@ -11,6 +13,15 @@ import { createWebPushService } from './webPush.js';
 export async function startServer(configOverrides = {}) {
   const config = loadConfig(configOverrides);
   const db = createDatabase(config);
+  let winProbabilityCalibration = null;
+  if (config.winProbabilityCalibrationFile) {
+    const calibrationPath = path.resolve(config.winProbabilityCalibrationFile);
+    const artifact = JSON.parse(fs.readFileSync(calibrationPath, 'utf8'));
+    if (artifact.method !== 'isotonic-regression-match-grouped-v1' || !Array.isArray(artifact.knots) || artifact.knots.length === 0) {
+      throw new Error('WIN_PROBABILITY_CALIBRATION_FILE is not a valid isotonic calibration artifact');
+    }
+    winProbabilityCalibration = artifact;
+  }
   const pubsub = await createPubSub(config);
   const aiService = createAIService(config);
   const pushService = createWebPushService(config, db);
@@ -25,6 +36,7 @@ export async function startServer(configOverrides = {}) {
     config,
     aiService,
     pushService,
+    winProbabilityCalibration,
     wsHub,
     simulator,
     pubsub,

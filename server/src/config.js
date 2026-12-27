@@ -14,6 +14,7 @@ export function loadConfig(overrides = {}) {
   const config = {
     port: Number(process.env.PORT || 4000),
     nodeEnv: process.env.NODE_ENV || 'development',
+    winProbabilityCalibrationFile: process.env.WIN_PROBABILITY_CALIBRATION_FILE || '',
     dbPath: process.env.DB_PATH
       ? path.resolve(process.env.DB_PATH)
       : path.join(rootDir, 'data', 'krikbuzz.db'),
