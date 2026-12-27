@@ -816,10 +816,7 @@ export function createDatabase(config) {
       const total = rows.length;
       return {
         matchId, cycle, totalCorrections: total,
-        correctedDeliveries: new Set(rows.map((row) => {
-          const before = JSON.parse(row.before_json);
-          return row.ball_id;
-        })).size,
+        correctedDeliveries: new Set(rows.map((row) => row.ball_id)).size,
         deliveryCount,
         correctionsPer100Deliveries: deliveryCount > 0
           ? Number(((total / deliveryCount) * 100).toFixed(2)) : 0,
