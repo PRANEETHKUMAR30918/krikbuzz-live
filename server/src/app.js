@@ -20,6 +20,7 @@ import { calculateChaseProbability, buildWhatIfScenarios } from './intelligence.
 import { buildMatchAnalytics, calculateNetRunRate } from './analytics.js';
 import { validatePushSubscription } from './webPush.js';
 import { buildMatchReportCsv } from './reporting.js';
+import { buildMatchScoreAudit } from './scoreAudit.js';
 
 export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pushService }) {
   const app = express();
