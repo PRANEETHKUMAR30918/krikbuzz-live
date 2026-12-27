@@ -1165,7 +1165,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
   // Serve built React PWA frontend when available
   if (fs.existsSync(config.clientDistDir)) {
     app.use(express.static(config.clientDistDir));
-    app.get('*', (_req, res) => {
+    app.get(/.*/, (_req, res) => {
       res.sendFile(path.join(config.clientDistDir, 'index.html'));
     });
   } else {

@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "Krikbuzz Live: real-time AI cricket match centre",
-  "engines": { "node": ">=22.9.0" },
+  "engines": {
+    "node": ">=22.9.0"
+  },
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix client install",
     "dev": "node --env-file-if-exists=.env --watch server/src/index.js",
@@ -15,5 +17,6 @@
     "test:contract": "npm --prefix server run test:contract",
     "test:e2e": "playwright test",
     "test:a11y": "playwright test --grep accessibility"
-  }
+  },
+  "type": "module"
 }
