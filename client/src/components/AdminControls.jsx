@@ -102,6 +102,7 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
     }
   }
 
+  const matchCycleComplete = Boolean(match.innings2?.isComplete);
   const activePlayers = [batter, nonStriker].filter(Boolean);
 
   return (
@@ -114,10 +115,10 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
         <button
           type="button"
           disabled={busy}
-          onClick={() => trigger({ action: match.status === 'live' ? 'pause' : 'resume' })}
+          onClick={() => trigger({ action: matchCycleComplete ? 'new_cycle' : match.status === 'live' ? 'pause' : 'resume' })}
           className={buttonClass}
         >
-          {match.status === 'live' ? <><Pause className="mr-1 inline h-3 w-3" />Pause match</> : <><Play className="mr-1 inline h-3 w-3" />Resume match</>}
+          {matchCycleComplete ? 'Start new cycle' : match.status === 'live' ? <><Pause className="mr-1 inline h-3 w-3" />Pause match</> : <><Play className="mr-1 inline h-3 w-3" />Resume match</>}
         </button>
       </div>
 
@@ -193,7 +194,7 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
           )}
         </div>
 
-        <button type="submit" disabled={busy || !batter || !nonStriker || !bowler || batter === nonStriker || (isWicket && !dismissedBatter) || bowlerQuotaRemaining === 0} className="w-full rounded-lg bg-emerald-500 px-3 py-2.5 text-xs font-extrabold text-pitch-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="submit" disabled={busy || matchCycleComplete || !batter || !nonStriker || !bowler || batter === nonStriker || (isWicket && !dismissedBatter) || bowlerQuotaRemaining === 0} className="w-full rounded-lg bg-emerald-500 px-3 py-2.5 text-xs font-extrabold text-pitch-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">
           {busy ? 'Saving delivery…' : 'Record delivery'}
         </button>
       </form>
@@ -201,9 +202,9 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
       <div className="flex flex-wrap items-center gap-1.5 border-t border-amber-500/20 pt-2">
         <span className="mr-1 text-[10px] font-semibold text-slate-400">Quick scoring</span>
         {[0, 1, 2, 3, 4, 6].map((value) => (
-          <button key={value} type="button" disabled={busy || bowlerQuotaRemaining === 0} onClick={() => trigger({ runs: value, batter, nonStriker, bowler })} className={buttonClass}>{value === 0 ? 'Dot' : value}</button>
+          <button key={value} type="button" disabled={busy || matchCycleComplete || bowlerQuotaRemaining === 0} onClick={() => trigger({ runs: value, batter, nonStriker, bowler })} className={buttonClass}>{value === 0 ? 'Dot' : value}</button>
         ))}
-        <button type="button" disabled={busy} onClick={() => trigger({ action: 'ball' })} className={buttonClass}>
+        <button type="button" disabled={busy || matchCycleComplete} onClick={() => trigger({ action: 'ball' })} className={buttonClass}>
           <Zap className="mr-1 inline h-3 w-3 text-emerald-400" />Random
         </button>
       </div>
