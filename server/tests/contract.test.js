@@ -623,6 +623,33 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
       batter: 'Virat Kohli', nonStriker: 'Faf du Plessis', bowler: 'Jasprit Bumrah' },
   });
   assert.equal(illegalNoBallStumping.status, 400);
+
+  for (let legalBall = 0; legalBall < 6; legalBall += 1) {
+    const scored = await req('/api/matches/rcb-mi/simulate', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        runs: 0,
+        batter: 'Faf du Plessis',
+        nonStriker: 'Rajat Patidar',
+        bowler: 'Jasprit Bumrah',
+      },
+    });
+    assert.equal(scored.status, 201, `legal delivery ${legalBall + 1} should be accepted`);
+  }
+
+  const overQuota = await req('/api/matches/rcb-mi/simulate', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      runs: 0,
+      batter: 'Faf du Plessis',
+      nonStriker: 'Rajat Patidar',
+      bowler: 'Jasprit Bumrah',
+    },
+  });
+  assert.equal(overQuota.status, 409);
+  assert.match(overQuota.data.error, /maximum legal-ball quota/);
 });
 
 
