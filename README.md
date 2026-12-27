@@ -13,6 +13,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **M1 — Authentication and roles:** signup/login with scrypt password hashing and JWT Bearer tokens. Public signup always assigns the `fan` role. The simulator endpoint requires an authenticated admin.
 - **M2 — Persistent score feed:** deliveries are stored with a unique, increasing sequence per match. Scorecards calculate legal-ball overs, runs, wickets, run rate, extras, batting and bowling figures from delivery records. The ball-history endpoint supports forward and backward cursor pagination; the match client bootstraps only the latest 120 deliveries and loads older history on demand. Legacy complete-history bootstrap and unbounded `since` responses remain available for compatibility.
 - **M3 — WebSocket updates and replay:** `/ws?matchId=<id>&since=<seq>` sends snapshots, live events and ordered replay. The server registers a socket before replay and buffers live balls while historical deliveries are sent.
+- **Always-live demo simulator:** the seeded `demo` match targets a 2,000 ms delivery interval (configurable from 500–3,000 ms). A completed match cycle rolls directly into a new cycle without an intentional cooldown. Actual delivery cadence can still be affected by host/database/network load.
 - **M4 — Predictions:** fans choose `0-5`, `6-10` or `11+` for an innings/over before it starts. A database uniqueness constraint prevents duplicate predictions; exact, adjacent and missed buckets score 10, 3 and 0 points.
 - **M5 — Fan chat:** persisted per-match chat, abuse/spam checks, and an atomic 5-message/10-second rate limit shared through Redis when configured. The in-memory limiter is for single-instance development only.
 - **Authentication protection:** signup and login attempts are throttled per client IP (30 attempts per 15 minutes by default); counters are shared through Redis when configured and process-local in single-instance development mode.
@@ -108,6 +109,21 @@ Krikbuzz uses Google's Gemini Developer API as its only remote AI provider for A
 
 GEMINI_API_KEY is required in production. Local development can still run without a key for deterministic fallback testing, but AI-generated features will not make remote Gemini requests until the key is configured. No Groq, OpenRouter, or OpenAI provider is selected as a fallback. If Gemini is temporarily unavailable, the application uses clearly tracked deterministic fallback behavior so live scoring and chat are not taken offline. Never paste API keys into issue reports, chat messages, screenshots, or commit history.
 
+## Live submission deployment
+
+- **Public application:** https://krikbuzz-live-1-70q5.onrender.com
+- **Public repository:** https://github.com/PRANEETHKUMAR30918/krikbuzz-live
+- The sign-in page provides **Continue as Demo Fan** for evaluator access. This is fan-only; administrator credentials are private and must never be published.
+- The service must remain available through **31 January 2027**. Confirm the Render service is not scheduled for deletion or suspension during the judging period.
+- **Persistent data is conditional on Render storage:** the application uses SQLite at `DB_PATH`. For Render, attach a persistent disk mounted at `/app/data` and set `DB_PATH=/app/data/krikbuzz.db`. Without a persistent disk, the platform filesystem may be ephemeral and users, chat, predictions and match history can be lost on restart/redeploy. Keep this as a single application instance; PostgreSQL is not yet the runtime database.
+- Required production environment includes `NODE_ENV=production`, `DB_PATH=/app/data/krikbuzz.db`, a strong unique `JWT_SECRET`, distinct strong `ADMIN_PASSWORD` and `FAN_PASSWORD`, exact `CORS_ORIGIN=https://krikbuzz-live-1-70q5.onrender.com`, and server-side `GEMINI_API_KEY`. Never publish secret values.
+
+## AI usage log
+
+- **Runtime AI provider:** Google Gemini Developer API (`GEMINI_MODEL`, default `gemini-3.8-flash`) is called by the server for AI commentary, innings summaries, match-question wording/answer assistance and an additional chat-moderation check. The API key stays in the backend environment.
+- **Fallback and trust boundaries:** deterministic, scorecard-grounded logic remains available if Gemini is unavailable. The live score is persisted and broadcast without waiting for an LLM response; generated commentary can arrive later. `/api/ai/status` reports configuration, not proof of a successful provider call; use admin operations metrics to review remote request/failure/fallback counts.
+- **Development assistance disclosure:** ChatGPT was used during development conversations for code review, debugging and documentation assistance. The project author remains responsible for reviewing, understanding and explaining the submitted code. Add any other AI coding tools actually used (for example Cursor, Copilot or Claude Code) before submission; do not list tools you did not use.
+
 ## Container deployment
 
 The repository includes a multi-stage, non-root Docker image and a single-instance Compose deployment. The current SQLite persistence layer is intentionally run as **one application instance**; do not scale this Compose service horizontally.
@@ -188,7 +204,7 @@ The contract suite includes auth/role checks, prediction scoring and locking, fa
 - Automated checks are defined in `.github/workflows/ci.yml`: reproducible `npm ci` installs, separate unit and contract suites, frontend production build and production Docker build.
 - `.github/workflows/codeql.yml` runs CodeQL JavaScript security analysis on pushes, pull requests and a weekly schedule. Dependabot checks server/client npm dependencies and GitHub Actions weekly.
 - Local test/build results are intentionally not claimed here until run against the current commit.
-- Deployment URL: not yet configured. Add the stable public URL here after deployment and smoke testing.
+- Deployed application: https://krikbuzz-live-1-70q5.onrender.com (deployment and long-term availability should be rechecked immediately before submission).
 
 ## Architecture and walkthrough
 
