@@ -87,5 +87,7 @@ jobs:
           name: playwright-report
           path: playwright-report/
           if-no-files-found: ignore
+      - name: Check production benchmark script syntax
+        run: node --check server/scripts/benchmark-live-ws.js
       - name: Build production container
         run: docker build --tag krikbuzz-live:ci .
