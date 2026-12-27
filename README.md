@@ -209,3 +209,13 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the component diagram, database model
 Ask the Match may use a configured LLM to normalize unfamiliar wording, but model-generated answers are never trusted: normalized wording must preserve numeric and player references and pass the deterministic match-facts resolver. Commentary candidates are checked for unsupported numbers, unrelated known players, wicket claims and boundary claims; rejected candidates fall back to deterministic commentary.
 
 The independent delivery aggregator at `server/src/independentScorer.js` recalculates score totals, wickets, legal balls, extras, boundaries and bowler figures without calling production scorecard helpers. Its audit suite compares both implementations across 500 generated innings. This is a consistency audit, not proof that every cricket-law edge case has been certified.
+
+### Optional win-probability calibration
+
+The default chase estimate remains a transparent heuristic. A calibrated curve is only loaded when `WIN_PROBABILITY_CALIBRATION_FILE` points to an artifact produced from real completed-match observations. The training script requires at least 500 observations across 20 distinct match IDs, assigns whole matches to train/holdout partitions, and reports Brier score and expected calibration error on the untouched holdout:
+
+```bash
+node server/scripts/calibrate-win-probability.js path/to/historical-samples.json data/win-probability-calibration.json
+```
+
+Each input row must contain `matchId`, `probability` (the pre-match-outcome model probability from 0 to 1), and `outcome` (1 for a successful chase, 0 otherwise). Do not use synthetic, simulated, or duplicate delivery-level rows as historical evidence. The generated artifact is not automatically enabled; set `WIN_PROBABILITY_CALIBRATION_FILE` only after verifying the dataset provenance and holdout improvement. No real historical dataset is bundled with this repository, so the live default remains explicitly uncalibrated.
