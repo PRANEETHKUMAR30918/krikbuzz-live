@@ -630,8 +630,6 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
       token: adminToken,
       body: {
         runs: 0,
-        batter: 'Rajat Patidar',
-        nonStriker: 'Liam Livingstone',
         bowler: 'Jasprit Bumrah',
       },
     });
@@ -643,8 +641,6 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
     token: adminToken,
     body: {
       runs: 0,
-      batter: 'Rajat Patidar',
-      nonStriker: 'Liam Livingstone',
       bowler: 'Jasprit Bumrah',
     },
   });
