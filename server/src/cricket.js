@@ -177,7 +177,7 @@ export function computeInningsScorecard(balls, maxOvers = 5, target = null) {
       if (isLegal) {
         bowl.legalBalls += 1;
       }
-      if (extraType === 'wide') bowl.wides += 1;
+      if (extraType === 'wide') bowl.wides += extraRuns;
       if (extraType === 'noball') bowl.noballs += 1;
       if (isLegal && bowlerRuns === 0) bowl.dots += 1;
       if (isWicket && ball.wicketType !== 'run out') {
