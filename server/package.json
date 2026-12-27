@@ -6,7 +6,7 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "test": "node --test tests/*.test.js",
-    "test:unit": "node --test tests/unit.test.js tests/aiGuardrails.test.js tests/independentScorer.test.js tests/analytics.test.js tests/webPush.test.js tests/aiMetrics.test.js tests/calibration.test.js tests/scoreAudit.test.js",
+    "test:unit": "node --test tests/unit.test.js tests/aiGuardrails.test.js tests/independentScorer.test.js tests/analytics.test.js tests/webPush.test.js tests/aiMetrics.test.js tests/calibration.test.js tests/scoreAudit.test.js tests/migration.test.js",
     "test:contract": "node --test tests/contract.test.js"
   },
   "dependencies": {
