@@ -882,6 +882,15 @@ test('contract: simulator rejects invalid delivery batch sizes', async () => {
     assert.equal(result.status, 400, `count=${count} should be rejected`);
   }
 
+  for (const body of [
+    { count: 2, isWicket: true, wicketType: 'bowled' },
+    { count: 2, batter: 'Virat Kohli' },
+    { count: 2, nonStriker: 'Phil Salt' },
+  ]) {
+    const result = await req('/api/matches/demo/simulate', { method: 'POST', token, body });
+    assert.equal(result.status, 400, 'ambiguous multi-delivery manual scoring must be rejected');
+  }
+
   for (const action of ['stop', 'BALL', null, ['pause']]) {
     const result = await req('/api/matches/demo/simulate', {
       method: 'POST',
