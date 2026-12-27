@@ -787,6 +787,23 @@ test('contract: GET /api/matches/:id/balls?since=<seq> and Ask the Match groundi
   const duplicateCursor = await req('/api/matches/demo/balls?since=1&since=2');
   assert.equal(duplicateCursor.status, 400);
 
+  for (const limit of ['0', '-1', '1.5', '5001', '9007199254740992', 'abc']) {
+    const invalid = await req(`/api/matches/demo/balls?limit=${encodeURIComponent(limit)}`);
+    assert.equal(invalid.status, 400, `limit=${limit} should be rejected`);
+  }
+  const duplicateLimit = await req('/api/matches/demo/balls?limit=2&limit=3');
+  assert.equal(duplicateLimit.status, 400);
+
+  const firstPage = await req('/api/matches/demo/balls?since=0&limit=3');
+  assert.equal(firstPage.status, 200);
+  assert.equal(firstPage.data.balls.length, 3);
+  assert.equal(firstPage.data.hasMore, true);
+  assert.equal(firstPage.data.nextCursor, firstPage.data.balls[2].seq);
+  const secondPage = await req(`/api/matches/demo/balls?since=${firstPage.data.nextCursor}&limit=3`);
+  assert.equal(secondPage.status, 200);
+  assert.ok(secondPage.data.balls.every((ball) => ball.seq > firstPage.data.nextCursor));
+  assert.equal(new Set([...firstPage.data.balls, ...secondPage.data.balls].map((ball) => ball.seq)).size, 6);
+
   const ballsAfter5 = await req('/api/matches/demo/balls?since=5');
   assert.equal(ballsAfter5.status, 200);
   assert.ok(ballsAfter5.data.balls.length > 0);
