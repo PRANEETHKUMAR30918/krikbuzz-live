@@ -16,7 +16,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **M4 — Predictions:** fans choose `0-5`, `6-10` or `11+` for an innings/over before it starts. A database uniqueness constraint prevents duplicate predictions; exact, adjacent and missed buckets score 10, 3 and 0 points.
 - **M5 — Fan chat:** persisted per-match chat, abuse/spam checks, and an atomic 5-message/10-second rate limit shared through Redis when configured. The in-memory limiter is for single-instance development only.
 - **Authentication protection:** signup and login attempts are throttled per client IP (30 attempts per 15 minutes by default); counters are shared through Redis when configured and process-local in single-instance development mode.
-- **M7 — Product experience:** responsive React interface, loading/error states, accessible controls, offline cached scorecard data and mobile navigation.
+- **Product experience:** responsive React interface, loading/error states, accessible controls, offline cached scorecard data and mobile navigation.
 
 ### Additional capabilities
 
@@ -26,7 +26,6 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 
 - **Wicket alerts:** foreground browser notifications plus optional authenticated background Web Push using VAPID and encrypted `aes128gcm` payloads. Background push requires HTTPS and server-side VAPID keys.
 - Offline PWA shell and cached match/ball data.
-- Voice input for Ask the Match (English/Hindi where browser speech recognition supports them) and spoken answers through browser speech synthesis.
 - **Match-day sound effects:** optional, locally generated boundary and wicket tones with an accessible on/off control; audio never blocks scoring or WebSocket updates.
 - **Full-feed match analytics:** server-derived Manhattan, worm, partnership, run-rate progression, scoring distribution, boundary and extras aggregates. Analytics are not truncated to the last 120 client-side feed entries.
 - **Downloadable match reports:** export the current match cycle as CSV with match summary and ordered delivery records; CSV cells are quoted and spreadsheet-formula-like values are neutralized.
@@ -118,7 +117,7 @@ npm test
 npm run build
 ```
 
-The contract suite includes auth/role checks, prediction scoring and locking, fan challenge voting and admin settlement/leaderboard scoring, chat moderation/rate limits, operations/integrity access control, Ask the Match grounding, Web Push route security, 50-client WebSocket fan-out and reconnect replay. Unit tests cover match-intelligence heuristics, what-if calculations, delivery-derived analytics, push-subscription validation, migration/export checks and PostgreSQL import safety. CI also runs the PostgreSQL DDL/import integration checks, frontend build, Chromium/Firefox/WebKit smoke tests, selected axe accessibility audits and production container build. A test being present is not proof it passed in a particular environment; use the GitHub Actions run for the current commit as the verification record.
+The contract suite includes auth/role checks, prediction scoring and locking, fan challenge voting and admin settlement/leaderboard scoring, chat moderation/rate limits, operations/integrity access control, match-question handling, Web Push route security, 50-client WebSocket fan-out and reconnect replay. Unit tests cover match-intelligence heuristics, what-if calculations, delivery-derived analytics, push-subscription validation, migration/export checks and PostgreSQL import safety. CI also runs the PostgreSQL DDL/import integration checks, frontend build, Chromium/Firefox/WebKit smoke tests, selected axe accessibility audits and production container build. A test being present is not proof it passed in a particular environment; use the GitHub Actions run for the current commit as the verification record.
 
 ## API contract
 
