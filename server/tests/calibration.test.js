@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { evaluateProbabilityCalibration } from '../src/calibration.js';
 
 test('calibration evaluator reports Brier score and reliability bins', () => {
-  const rows = Array.from({ length: 100 }, (_, index) => ({
-    probability: index < 50 ? 0.25 : 0.75,
-    outcome: index < 25 || (index >= 50 && index < 75) ? 0 : 1,
+  const rows = Array.from({ length: 200 }, (_, index) => ({
+    probability: index < 100 ? 0.25 : 0.75,
+    outcome: index < 100 ? (index < 25 ? 1 : 0) : (index < 175 ? 1 : 0),
   }));
   const result = evaluateProbabilityCalibration(rows);
-  assert.equal(result.sampleCount, 100);
+  assert.equal(result.sampleCount, 200);
   assert.equal(result.sufficientSamples, true);
   assert.equal(result.calibrated, true);
   assert.equal(result.brierScore, 0.1875);
