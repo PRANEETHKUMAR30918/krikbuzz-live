@@ -723,9 +723,10 @@ export function createDatabase(config) {
           'SELECT id, seq FROM balls WHERE match_id = ? AND cycle = ? ORDER BY seq DESC LIMIT 1'
         ).get(matchId, cycle);
         if (!latest || latest.id !== ballId) throw new Error('ONLY_LATEST_DELIVERY_CAN_BE_CORRECTED');
-        if (this.hasScoredPredictionForOver(matchId, cycle, row.innings, row.over)) {
-          throw new Error('SETTLED_PREDICTIONS_PREVENT_CORRECTION');
-        }
+        const settledPrediction = db.prepare(
+          'SELECT id FROM predictions WHERE match_id = ? AND cycle = ? AND innings = ? AND over = ? AND scored = 1 LIMIT 1'
+        ).get(matchId, cycle, row.innings, row.over);
+        if (settledPrediction) throw new Error('SETTLED_PREDICTIONS_PREVENT_CORRECTION');
         const before = mapBall(row);
         const after = {
           ...before,
