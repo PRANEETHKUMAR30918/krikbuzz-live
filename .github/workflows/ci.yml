@@ -40,6 +40,9 @@ jobs:
         run: npm run test:unit
       - name: Run contract tests
         run: npm run test:contract
+      - name: Verify two-instance Redis fan-out
+        run: node --test tests/multiInstance.test.js
+        working-directory: server
       - name: Build frontend
         run: npm run build
       - name: Build production container
