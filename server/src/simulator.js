@@ -242,6 +242,9 @@ export function createSimulator({ db, wsHub, aiService, config, pushService, pub
 
     // If match cycle is complete, loop to next cycle (keeping seq strictly increasing!)
     if (state.innings2.isComplete) {
+      if (!autoLoopDemo) {
+        throw new Error('MATCH_CYCLE_COMPLETE');
+      }
       if (autoLoopDemo) {
         match = db.startNewMatchCycle(matchId);
         cycleBalls = [];
