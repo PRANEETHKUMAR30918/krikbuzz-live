@@ -15,7 +15,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **M3 — WebSocket updates and replay:** `/ws?matchId=<id>&since=<seq>` sends snapshots, live events and ordered replay. The server registers a socket before replay and buffers live balls while historical deliveries are sent.
 - **M4 — Predictions:** fans choose `0-5`, `6-10` or `11+` for an innings/over before it starts. A database uniqueness constraint prevents duplicate predictions; exact, adjacent and missed buckets score 10, 3 and 0 points.
 - **M5 — Fan chat:** persisted per-match chat, deterministic abuse/spam checks, optional remote AI moderation (fail-closed on provider errors), and an atomic 5-message/10-second rate limit shared through Redis when configured. The in-memory limiter is for single-instance development only.
-- **Authentication protection:** signup and login attempts are throttled per client IP (30 attempts per 15 minutes by default); this in-memory control is a single-process safeguard, not a distributed production rate limiter.
+- **Authentication protection:** signup and login attempts are throttled per client IP (30 attempts per 15 minutes by default); counters are shared through Redis when configured and process-local in single-instance development mode.
 - **M6 — Match AI:** delivery-fact commentary is available immediately; optional remote commentary can update asynchronously after output validation. Ask the Match uses a deterministic stored-facts resolver and refuses unknown/out-of-scope questions without sending them to an LLM.
 - **M7 — Product experience:** responsive React interface, loading/error states, accessible controls, offline cached scorecard data and mobile navigation.
 

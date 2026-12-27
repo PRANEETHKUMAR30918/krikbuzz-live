@@ -37,12 +37,12 @@ The browser uses the same-origin API and WebSocket endpoints in production. Vite
 
 - `users`: unique email, scrypt password hash, name and server-controlled role.
 - `matches`: teams, format, status, cycle and last assigned delivery sequence.
-- `balls`: immutable delivery facts; unique `(match_id, seq)`; cycle identifies the current innings/match run.
+- `balls`: ordered delivery records with unique `(match_id, seq)`; cycle identifies the current innings/match run. The latest delivery may be corrected through the admin workflow, which appends an immutable before/after audit record in `ball_corrections`.
 - `predictions`: one row per `(match_id, cycle, user_id, innings, over)`; points are set when an over settles.
 - `chat_messages`: persistent match chat entries.
 - `innings_summaries`: generated summary and three highlights per completed innings.
 - `fan_polls` / `fan_poll_votes`: current-cycle match poll, option totals and one-vote-per-user constraint.
-- `match_snapshots`: immutable scorecard checkpoints at completed-over and innings boundaries, keyed by match/cycle/sequence.
+- `match_snapshots`: scorecard checkpoints at completed-over and innings boundaries, keyed by match/cycle/sequence. A correction invalidates checkpoints at and after the corrected delivery so they can be rebuilt from the corrected delivery stream.
 
 The scorecard is derived from stored ball records. Legal-ball count, not raw delivery count, determines overs and run rate. Immutable match snapshots are written at completed-over boundaries and can be fetched for the current cycle through `/api/matches/:id/snapshots`.
 
@@ -72,7 +72,7 @@ The AI service receives match facts calculated from persisted ball data. Determi
 - Passwords are salted and hashed with Node.js scrypt; JWTs are verified against the current database user.
 - Production startup rejects missing/weak JWT and admin/fan credentials and wildcard CORS.
 - Use unique secrets and passwords in deployment. Never commit `.env` or real provider keys.
-- Chat and authentication rate limits are process-local. They are not distributed across multiple server instances; use a shared Redis-backed limiter before horizontal deployment.
+- Chat and authentication rate limits use atomic Redis-backed counters across instances when `REDIS_URL` is configured. Without Redis, the in-memory adapter is process-local and intended only for single-instance development.
 
 ## Deployment and scaling trade-offs
 
