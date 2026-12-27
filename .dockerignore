@@ -1,0 +1,38 @@
+# Git metadata and CI configuration
+.git/
+.github/
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Local runtime data and databases
+data/
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+
+# Installed dependencies (reinstalled from lockfiles)
+node_modules/
+**/node_modules/
+
+# Generated build and test output
+client/dist/
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+.nyc_output/
+
+# Local logs and editor/OS metadata
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Documentation and test sources are not needed in the runtime image
+docs/
+tests/
+*.md
