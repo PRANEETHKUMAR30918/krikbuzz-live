@@ -867,7 +867,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     if (typeof body.isWicket !== 'boolean') return res.status(400).json({ error: 'isWicket must be a boolean' });
     const wicketTypes = ['bowled', 'caught', 'lbw', 'stumped', 'run out'];
     if (body.isWicket && !wicketTypes.includes(body.wicketType)) return res.status(400).json({ error: 'A supported wicketType is required for a wicket' });
-    if (body.isWicket && body.extraType) return res.status(400).json({ error: 'This correction workflow does not combine wickets with extras' });
+    if (body.isWicket && body.extraType && body.wicketType !== 'run out') return res.status(400).json({ error: 'Only run outs can be corrected with an extra delivery' });
     if (body.isWicket && body.runs !== 0) return res.status(400).json({ error: 'Wicket corrections must have zero runs' });
     if (body.extraType && body.extraType !== 'noball' && body.runs < 1) return res.status(400).json({ error: 'Wide, bye, and leg-bye deliveries must carry at least one run' });
     const deliveries = db.getCycleBalls(match.id, match.cycle);
@@ -931,8 +931,8 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     if (body.isWicket !== undefined && typeof body.isWicket !== 'boolean') {
       return res.status(400).json({ error: 'isWicket must be a boolean' });
     }
-    if (body.isWicket && body.extraType) {
-      return res.status(400).json({ error: 'This scorer workflow does not combine wickets with extras' });
+    if (body.isWicket && body.extraType && body.wicketType !== 'run out') {
+      return res.status(400).json({ error: 'Only run outs can be recorded with an extra delivery in this scorer' });
     }
     if (body.extraType && body.extraType !== 'noball' && body.runs !== undefined && body.runs < 1) {
       return res.status(400).json({ error: 'Extra deliveries must carry at least one run' });
