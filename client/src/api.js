@@ -81,6 +81,7 @@ export const api = {
   getMatchScoreAudit: (id) => request(`/api/admin/matches/${encodeURIComponent(id)}/score-audit`),
   signup: (payload) => request('/api/auth/signup', { method: 'POST', body: payload }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: payload }),
+  demoLogin: () => request('/api/auth/demo-login', { method: 'POST' }),
   me: () => request('/api/auth/me'),
   listTournaments: () => request('/api/tournaments'),
   createTournament: (payload) => request('/api/tournaments', { method: 'POST', body: payload }),
