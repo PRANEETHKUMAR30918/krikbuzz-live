@@ -11,6 +11,7 @@ function formatBytes(value = 0) {
 export function OperationsPanel({ matchId }) {
   const [report, setReport] = useState(null);
   const [integrity, setIntegrity] = useState(null);
+  const [scoreAudit, setScoreAudit] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -18,12 +19,14 @@ export function OperationsPanel({ matchId }) {
     setLoading(true);
     setError('');
     try {
-      const [operations, sequence] = await Promise.all([
+      const [operations, sequence, audit] = await Promise.all([
         api.getOperations(),
         api.getMatchIntegrity(matchId),
+        api.getMatchScoreAudit(matchId),
       ]);
       setReport(operations);
       setIntegrity(sequence);
+      setScoreAudit(audit);
     } catch (err) {
       setError(err.message || 'Unable to load operations telemetry.');
     } finally {
@@ -117,6 +120,27 @@ export function OperationsPanel({ matchId }) {
           <span className={`text-[10px] font-bold ${integrity.healthy ? 'text-emerald-400' : 'text-rose-400'}`}>
             {integrity.healthy ? 'HEALTHY' : 'CHECK REQUIRED'}
           </span>
+        </div>
+      )}
+      {scoreAudit && (
+        <div className="rounded-xl border border-slate-800 bg-pitch-950/70 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold text-slate-200">Independent scorecard audit</p>
+              <p className="text-[10px] text-slate-500">{scoreAudit.deliveryCount} stored deliveries · {scoreAudit.passedChecks}/{scoreAudit.totalChecks} checks passed</p>
+            </div>
+            <span className={`text-[10px] font-bold uppercase ${scoreAudit.status === 'consistent' ? 'text-emerald-400' : 'text-rose-400'}`}>
+              {scoreAudit.status}
+            </span>
+          </div>
+          {scoreAudit.failedChecks?.length > 0 && (
+            <ul className="space-y-1 text-[10px] text-rose-300" aria-label="Score audit discrepancies">
+              {scoreAudit.failedChecks.map((item) => (
+                <li key={`${item.innings}-${item.field}`}>Innings {item.innings} · {item.field}: expected {item.expected}, got {item.actual}</li>
+              ))}
+            </ul>
+          )}
+          <p className="text-[10px] leading-relaxed text-slate-500">{scoreAudit.disclaimer}</p>
         </div>
       )}
       {report && <p className="text-[10px] leading-relaxed text-amber-200/80">Horizontal scaling: {report.scaling?.multiInstanceReady ? 'ready' : 'not enabled'} — {report.scaling?.reason || 'single-instance configuration'}.</p>}
