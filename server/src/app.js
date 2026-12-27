@@ -875,6 +875,10 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     const liveState = computeMatchState(match, liveBalls);
     const battingPlayers = liveState.battingTeam?.players || [];
     const bowlingPlayers = liveState.bowlingTeam?.players || [];
+    const dismissedPlayers = new Set(
+      liveBalls.filter((ball) => ball.innings === liveState.innings && ball.isWicket)
+        .map((ball) => ball.dismissedBatter || ball.batter)
+    );
     const selectedPlayers = [
       ['batter', body.batter, battingPlayers],
       ['nonStriker', body.nonStriker, battingPlayers],
@@ -887,6 +891,11 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     }
     if (body.batter && body.nonStriker && body.batter === body.nonStriker) {
       return res.status(400).json({ error: 'Striker and non-striker must be different players' });
+    }
+    for (const [field, value] of [['batter', body.batter], ['nonStriker', body.nonStriker]]) {
+      if (value && dismissedPlayers.has(value)) {
+        return res.status(400).json({ error: `${field} has already been dismissed in this innings` });
+      }
     }
     if (body.dismissedBatter !== undefined) {
       const dismissed = [body.batter, body.nonStriker].filter(Boolean);
