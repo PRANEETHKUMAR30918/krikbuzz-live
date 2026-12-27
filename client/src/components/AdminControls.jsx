@@ -143,7 +143,7 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
             <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Runs off delivery</p>
             <div className="grid grid-cols-4 gap-1.5">
               {[0, 1, 2, 3, 4, 5, 6].map((value) => (
-                <button key={value} type="button" disabled={busy || isWicket || (Boolean(extraType) && extraType !== 'noball' && value === 0)} aria-pressed={Number(runs) === value} onClick={() => setRuns(String(value))} className={`${buttonClass} ${Number(runs) === value ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300' : ''}`}>
+                <button key={value} type="button" disabled={busy || (isWicket && !extraType) || (Boolean(extraType) && extraType !== 'noball' && value === 0)} aria-pressed={Number(runs) === value} onClick={() => setRuns(String(value))} className={`${buttonClass} ${Number(runs) === value ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300' : ''}`}>
                   {value === 0 ? 'Dot' : value}
                 </button>
               ))}
@@ -151,7 +151,7 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
           </div>
           <label className="space-y-1 text-[10px] font-semibold text-slate-400">
             Extras
-            <select className={controlClass} value={extraType} disabled={isWicket} onChange={(event) => { setExtraType(event.target.value); if (event.target.value && Number(runs) === 0) setRuns('1'); }}>
+            <select className={controlClass} value={extraType} onChange={(event) => { setExtraType(event.target.value); if (event.target.value && Number(runs) === 0 && event.target.value !== 'noball') setRuns('1'); if (event.target.value && isWicket) setWicketType('run out'); }}>
               <option value="">No extra</option>
               <option value="wide">Wide</option>
               <option value="noball">No-ball</option>
@@ -164,7 +164,7 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
 
         <div className="rounded-lg border border-slate-800 bg-pitch-950/60 p-2.5 space-y-2">
           <label className="flex items-center gap-2 text-xs font-semibold text-slate-200">
-            <input type="checkbox" checked={isWicket} disabled={Boolean(extraType)} onChange={(event) => { setIsWicket(event.target.checked); if (event.target.checked) setRuns('0'); }} />
+            <input type="checkbox" checked={isWicket} onChange={(event) => { setIsWicket(event.target.checked); if (event.target.checked) { if (extraType) setWicketType('run out'); else setRuns('0'); } }} />
             Wicket on this delivery
           </label>
           {isWicket && (
@@ -172,7 +172,7 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
               <label className="space-y-1 text-[10px] font-semibold text-slate-400">
                 Dismissal
                 <select className={controlClass} value={wicketType} onChange={(event) => { setWicketType(event.target.value); if (event.target.value !== 'run out' && dismissedBatter === nonStriker) setDismissedBatter(batter); }}>
-                  {['bowled', 'caught', 'lbw', 'stumped', 'run out'].map((type) => <option key={type} value={type}>{type.replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>)}
+                  {(extraType ? ['run out'] : ['bowled', 'caught', 'lbw', 'stumped', 'run out']).map((type) => <option key={type} value={type}>{type.replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>)}
                 </select>
               </label>
               <label className="space-y-1 text-[10px] font-semibold text-slate-400">
