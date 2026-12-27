@@ -584,7 +584,6 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
     body: { runs: 7 },
   });
   assert.equal(invalidRuns.status, 400);
-});
 
   const wideStumping = await req('/api/matches/rcb-mi/simulate', {
     method: 'POST',
@@ -608,6 +607,8 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
       batter: 'Virat Kohli', nonStriker: 'Faf du Plessis', bowler: 'Jasprit Bumrah' },
   });
   assert.equal(illegalNoBallStumping.status, 400);
+});
+
 
 test('contract: predictions locking, no double prediction, scoring & leaderboard', async () => {
   const adminLogin = await req('/api/auth/login', {
