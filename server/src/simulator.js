@@ -227,7 +227,6 @@ function rollDelivery(overrides = {}) {
 
 export function createSimulator({ db, wsHub, aiService, config, pushService, pubsub }) {
   let demoTimer = null;
-  let demoCooldownTicks = 0;
   let ticking = false;
   const leaseOwner = `${pubsub?.instanceId || 'local'}:${process.pid}`;
 
@@ -466,14 +465,9 @@ export function createSimulator({ db, wsHub, aiService, config, pushService, pub
       const cycleBalls = db.getCycleBalls('demo', demo.cycle);
       const state = computeMatchState(demo, cycleBalls);
 
-      if (state.innings2.isComplete) {
-        if (demoCooldownTicks < 3) {
-          demoCooldownTicks += 1;
-          return;
-        }
-        demoCooldownTicks = 0;
-      }
-
+      // bowlOneBall starts the next cycle immediately when the previous chase is
+      // complete. Do not add a multi-tick cooldown here: the challenge requires
+      // the always-live demo to keep producing a delivery at the configured cadence.
       await bowlOneBall('demo', {}, { autoLoopDemo: true });
     } catch (err) {
       console.error('[Simulator Error]', err.message);
