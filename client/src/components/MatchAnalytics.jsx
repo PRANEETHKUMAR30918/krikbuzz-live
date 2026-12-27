@@ -182,15 +182,6 @@ export function MatchAnalytics({ analytics, balls = [], match }) {
         </ChartFrame>
       )}
       {data.bowlingAnalysis?.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[420px] text-left text-xs">
-              <thead><tr className="text-[10px] uppercase tracking-wide text-slate-500"><th className="py-2">Batter</th><th>Runs</th><th>Balls</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>
-              <tbody>{data.playerProfiles.map((player) => <tr key={player.name} className="border-t border-slate-800 text-slate-200"><th scope="row" className="py-2 font-semibold">{player.name}</th><td>{player.runs}</td><td>{player.ballsFaced}</td><td>{player.fours}</td><td>{player.sixes}</td><td>{player.strikeRate.toFixed(2)}</td></tr>)}</tbody>
-            </table>
-          </div>
-        </ChartFrame>
-      )}
-      {data.bowlingAnalysis?.length > 0 && (
         <ChartFrame title="Bowling analysis" description="Runs conceded, wickets, economy and dot-ball share from this match's recorded deliveries.">
           <div className="space-y-2">{data.bowlingAnalysis.map((bowler) => <div key={bowler.name} className="grid grid-cols-[1fr_repeat(4,auto)] items-center gap-3 border-b border-slate-800 pb-2 text-xs"><strong className="text-slate-200">{bowler.name}</strong><span className="text-slate-300">{bowler.wickets} W</span><span className="text-slate-300">{bowler.runsConceded} R</span><span className="text-slate-300">{bowler.economy.toFixed(2)} Econ</span><span className="text-slate-400">{bowler.dotBallPercentage}% dots</span></div>)}</div>
         </ChartFrame>
