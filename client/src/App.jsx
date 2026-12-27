@@ -59,6 +59,7 @@ export default function App() {
   const [intelligence, setIntelligence] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [polls, setPolls] = useState([]);
+  const [pollLeaderboard, setPollLeaderboard] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isOfflineCached, setIsOfflineCached] = useState(false);
@@ -204,9 +205,18 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    api.getPolls(selectedMatchId)
-      .then((result) => { if (!cancelled) setPolls(result.polls || []); })
-      .catch(() => { if (!cancelled) setPolls([]); });
+    Promise.all([api.getPolls(selectedMatchId), api.getPollLeaderboard(selectedMatchId)])
+      .then(([pollResult, leaderboardResult]) => {
+        if (cancelled) return;
+        setPolls(pollResult.polls || []);
+        setPollLeaderboard(leaderboardResult.leaderboard || []);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPolls([]);
+          setPollLeaderboard([]);
+        }
+      });
     return () => { cancelled = true; };
   }, [selectedMatchId, user?.id, match?.cycle]);
 
@@ -385,6 +395,12 @@ export default function App() {
     setPolls((current) => current.map((item) => item.id === result.poll.id ? result.poll : item));
   }
 
+  async function handleSettlePoll(pollId, correctOptionIndex) {
+    const result = await api.settlePoll(pollId, correctOptionIndex);
+    setPolls((current) => current.map((item) => item.id === pollId ? result.poll : item));
+    setPollLeaderboard(result.leaderboard || []);
+  }
+
   async function handleSendChat(text) {
     const res = await api.sendChat(selectedMatchId, text);
     setChatMessages((prev) => {
@@ -550,7 +566,9 @@ export default function App() {
               <FanPollPanel
                 polls={polls}
                 user={user}
+                leaderboard={pollLeaderboard}
                 onVote={handleVotePoll}
+                onSettle={handleSettlePoll}
                 onOpenAuth={() => setAuthModalOpen(true)}
               />
               <MatchMoments matchId={selectedMatchId} cycle={match?.cycle} lastSeq={match?.lastSeq} />

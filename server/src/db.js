@@ -1103,12 +1103,12 @@ export function createDatabase(config) {
     },
 
     getActivePolls(matchId, userId = null) {
-      const rows = db.prepare("SELECT id FROM fan_polls WHERE match_id = ? AND cycle = (SELECT cycle FROM matches WHERE id = ?) AND status = 'active' ORDER BY created_at ASC, id ASC").all(matchId, matchId);
+      const rows = db.prepare('SELECT id FROM fan_polls WHERE match_id = ? AND cycle = (SELECT cycle FROM matches WHERE id = ?) ORDER BY created_at ASC, id ASC').all(matchId, matchId);
       return rows.map((row) => this.getPollById(row.id, userId));
     },
 
     getActivePoll(matchId, userId = null) {
-      return this.getActivePolls(matchId, userId)[0] || null;
+      return this.getActivePolls(matchId, userId).find((poll) => poll.status === 'active') || null;
     },
 
     castPollVote({ pollId, userId, optionIndex }) {

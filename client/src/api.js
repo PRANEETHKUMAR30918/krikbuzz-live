@@ -119,6 +119,8 @@ export const api = {
     }),
   getPoll: (id) => request(`/api/matches/${encodeURIComponent(id)}/poll`),
   getPolls: (id) => request(`/api/matches/${encodeURIComponent(id)}/polls`),
+  getPollLeaderboard: (id) => request(`/api/matches/${encodeURIComponent(id)}/poll-leaderboard`),
+  settlePoll: (pollId, correctOptionIndex) => request(`/api/admin/polls/${encodeURIComponent(pollId)}/settle`, { method: 'POST', body: { correctOptionIndex } }),
   votePollById: (pollId, optionIndex) => request(`/api/polls/${encodeURIComponent(pollId)}/vote`, { method: 'POST', body: { optionIndex } }),
   votePoll: (id, optionIndex) => request(`/api/matches/${encodeURIComponent(id)}/poll/vote`, { method: 'POST', body: { optionIndex } }),
   getChat: (id) => request(`/api/matches/${encodeURIComponent(id)}/chat`),
