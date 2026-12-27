@@ -95,6 +95,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
   app.get('/api/ai/status', (_req, res) => {
     return res.json({
       provider: aiService.provider,
+      model: aiService.model || null,
       remoteConfigured: Boolean(aiService.hasRemoteLLM),
       verification: 'configuration-only; successful provider calls are tracked separately',
     });
@@ -177,6 +178,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       externalCricket: cricketLiveService?.getStatus?.() || { enabled: false, provider: 'SportScore' },
       ai: {
         provider: aiService.provider,
+        model: aiService.model || null,
         remoteEnabled: Boolean(aiService.hasRemoteLLM),
         metrics: typeof aiService.getMetrics === 'function' ? aiService.getMetrics() : null,
         answerPolicy: 'LLM may normalize wording; match answers are computed from stored facts',
