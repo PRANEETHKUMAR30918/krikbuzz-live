@@ -382,6 +382,54 @@ test('fan poll: authenticated fan can vote once and live totals are returned', a
   assert.equal(invalid.status, 400);
 });
 
+test('fan challenges: admin settlement scores predictions and publishes a leaderboard', async () => {
+  const fan = await req('/api/auth/signup', {
+    method: 'POST',
+    body: { email: 'settlement-fan@test.com', password: 'password123', name: 'Settlement Fan' },
+  });
+  assert.equal(fan.status, 201);
+
+  const poll = (await req('/api/matches/demo/poll')).data.poll;
+  assert.ok(poll);
+  const vote = await req('/api/matches/demo/poll/vote', {
+    method: 'POST', token: fan.data.token, body: { optionIndex: 0 },
+  });
+  assert.equal(vote.status, 201);
+
+  const denied = await req(`/api/admin/polls/${poll.id}/settle`, {
+    method: 'POST', token: fan.data.token, body: { correctOptionIndex: 0 },
+  });
+  assert.equal(denied.status, 403);
+
+  const admin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { email: ctx.config.adminEmail, password: ctx.config.adminPassword },
+  });
+  const invalid = await req(`/api/admin/polls/${poll.id}/settle`, {
+    method: 'POST', token: admin.data.token, body: { correctOptionIndex: 99 },
+  });
+  assert.equal(invalid.status, 400);
+
+  const settled = await req(`/api/admin/polls/${poll.id}/settle`, {
+    method: 'POST', token: admin.data.token, body: { correctOptionIndex: 0 },
+  });
+  assert.equal(settled.status, 200);
+  assert.equal(settled.data.poll.status, 'closed');
+  assert.equal(settled.data.poll.correctOptionIndex, 0);
+  assert.equal(settled.data.leaderboard[0].name, 'Settlement Fan');
+  assert.equal(settled.data.leaderboard[0].points, 10);
+  assert.equal(settled.data.leaderboard[0].accuracy, 100);
+
+  const publicBoard = await req('/api/matches/demo/poll-leaderboard');
+  assert.equal(publicBoard.status, 200);
+  assert.equal(publicBoard.data.leaderboard[0].userId, fan.data.user.id);
+
+  const duplicate = await req(`/api/admin/polls/${poll.id}/settle`, {
+    method: 'POST', token: admin.data.token, body: { correctOptionIndex: 1 },
+  });
+  assert.equal(duplicate.status, 409);
+});
+
 test('fan poll: new match cycle receives a fresh poll', () => {
   const before = ctx.db.getActivePoll('rcb-mi');
   assert.equal(before.cycle, 1);

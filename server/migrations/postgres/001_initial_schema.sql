@@ -169,8 +169,12 @@ CREATE TABLE IF NOT EXISTS users (
       question TEXT NOT NULL,
       options_json TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'closed')),
+      correct_option_index INTEGER,
+      settled_by TEXT,
+      settled_at TEXT,
       created_at TEXT NOT NULL,
-      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
+      FOREIGN KEY (settled_by) REFERENCES users(id)
     );
 
     CREATE TABLE IF NOT EXISTS fan_poll_votes (

@@ -180,8 +180,12 @@ export function createDatabase(config) {
       question TEXT NOT NULL,
       options_json TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'closed')),
+      correct_option_index INTEGER,
+      settled_by TEXT,
+      settled_at TEXT,
       created_at TEXT NOT NULL,
-      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
+      FOREIGN KEY (settled_by) REFERENCES users(id)
     );
 
     CREATE TABLE IF NOT EXISTS fan_poll_votes (
@@ -224,6 +228,12 @@ export function createDatabase(config) {
     CREATE INDEX IF NOT EXISTS idx_push_subscriptions_match
       ON push_subscriptions(match_id);
   `);
+
+  // Additive poll-settlement migration for databases created before challenge scoring.
+  const pollColumns = new Set(db.prepare('PRAGMA table_info(fan_polls)').all().map((column) => column.name));
+  for (const [column, type] of [['correct_option_index', 'INTEGER'], ['settled_by', 'TEXT'], ['settled_at', 'TEXT']]) {
+    if (!pollColumns.has(column)) db.exec(`ALTER TABLE fan_polls ADD COLUMN ${column} ${type}`);
+  }
 
   // Additive migration: older deliveries remain NULL until a scorer records coordinates.
   const ballColumns = new Set(db.prepare('PRAGMA table_info(balls)').all().map((column) => column.name));
@@ -1033,8 +1043,63 @@ export function createDatabase(config) {
         id: row.id, matchId: row.match_id, cycle: row.cycle, question: row.question,
         options: totals.map((option) => ({ ...option, percentage: totalVotes ? Math.round(option.votes * 100 / totalVotes) : 0 })),
         totalVotes, myVote: myVote ? Number(myVote.option_index) : null,
-        status: row.status, createdAt: row.created_at,
+        status: row.status,
+        correctOptionIndex: row.settled_at ? Number(row.correct_option_index) : null,
+        settledBy: row.settled_by || null,
+        settledAt: row.settled_at || null,
+        createdAt: row.created_at,
       };
+    },
+
+    settlePoll({ pollId, correctOptionIndex, adminId }) {
+      const poll = db.prepare('SELECT * FROM fan_polls WHERE id = ?').get(pollId);
+      if (!poll) { const error = new Error('Poll not found'); error.code = 'POLL_NOT_FOUND'; throw error; }
+      if (poll.status !== 'active' || poll.settled_at) {
+        const error = new Error('Poll has already been settled or closed'); error.code = 'POLL_ALREADY_SETTLED'; throw error;
+      }
+      const options = JSON.parse(poll.options_json);
+      if (!Number.isInteger(correctOptionIndex) || correctOptionIndex < 0 || correctOptionIndex >= options.length) {
+        const error = new Error('Invalid correct option'); error.code = 'INVALID_OPTION'; throw error;
+      }
+      const settledAt = new Date().toISOString();
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const result = db.prepare(
+          "UPDATE fan_polls SET status = 'closed', correct_option_index = ?, settled_by = ?, settled_at = ? WHERE id = ? AND status = 'active' AND settled_at IS NULL"
+        ).run(correctOptionIndex, adminId, settledAt, pollId);
+        if (Number(result.changes) !== 1) {
+          const error = new Error('Poll has already been settled or closed'); error.code = 'POLL_ALREADY_SETTLED'; throw error;
+        }
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+      return this.getPollById(pollId);
+    },
+
+    getPollLeaderboard(matchId) {
+      const rows = db.prepare(
+        `SELECT u.id AS user_id, u.name,
+                COUNT(*) AS predictions_count,
+                SUM(CASE WHEN v.option_index = p.correct_option_index THEN 1 ELSE 0 END) AS correct_count
+         FROM fan_poll_votes v
+         JOIN fan_polls p ON p.id = v.poll_id
+         JOIN users u ON u.id = v.user_id
+         WHERE p.match_id = ? AND p.settled_at IS NOT NULL
+         GROUP BY u.id, u.name
+         ORDER BY correct_count DESC, predictions_count DESC, u.name ASC`
+      ).all(matchId);
+      return rows.map((row, index) => ({
+        rank: index + 1,
+        userId: row.user_id,
+        name: row.name,
+        points: Number(row.correct_count) * 10,
+        correctPredictions: Number(row.correct_count),
+        predictionsCount: Number(row.predictions_count),
+        accuracy: Number(row.predictions_count)
+          ? Number((Number(row.correct_count) * 100 / Number(row.predictions_count)).toFixed(1)) : 0,
+      }));
     },
 
     getActivePolls(matchId, userId = null) {

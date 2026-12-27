@@ -775,6 +775,33 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     return res.json({ polls: db.getActivePolls(match.id, req.user?.id || null) });
   });
 
+  app.get('/api/matches/:id/poll-leaderboard', (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    return res.json({ matchId: match.id, leaderboard: db.getPollLeaderboard(match.id) });
+  });
+
+  app.post('/api/admin/polls/:pollId/settle', requireAuth, requireRole('admin'), async (req, res) => {
+    const { correctOptionIndex } = req.body || {};
+    if (!Number.isInteger(correctOptionIndex)) {
+      return res.status(400).json({ error: 'correctOptionIndex must be an integer' });
+    }
+    try {
+      const poll = db.settlePoll({
+        pollId: req.params.pollId,
+        correctOptionIndex,
+        adminId: req.user.id,
+      });
+      await wsHub.broadcast({ type: 'poll_update', matchId: poll.matchId, poll });
+      return res.json({ poll, leaderboard: db.getPollLeaderboard(poll.matchId) });
+    } catch (err) {
+      if (err.code === 'POLL_NOT_FOUND') return res.status(404).json({ error: err.message });
+      if (err.code === 'INVALID_OPTION') return res.status(400).json({ error: err.message });
+      if (err.code === 'POLL_ALREADY_SETTLED') return res.status(409).json({ error: err.message });
+      throw err;
+    }
+  });
+
   app.post('/api/polls/:pollId/vote', requireAuth, async (req, res) => {
     const { optionIndex } = req.body || {};
     if (!Number.isInteger(optionIndex)) return res.status(400).json({ error: 'optionIndex must be an integer' });
