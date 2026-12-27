@@ -586,6 +586,29 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
   assert.equal(invalidRuns.status, 400);
 });
 
+  const wideStumping = await req('/api/matches/rcb-mi/simulate', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      runs: 1, extraType: 'wide', isWicket: true, wicketType: 'stumped',
+      dismissedBatter: 'Virat Kohli', batter: 'Virat Kohli',
+      nonStriker: 'Faf du Plessis', bowler: 'Jasprit Bumrah',
+    },
+  });
+  assert.equal(wideStumping.status, 201);
+  assert.equal(wideStumping.data.ball.isWicket, true);
+  assert.equal(wideStumping.data.ball.wicketType, 'stumped');
+  assert.equal(wideStumping.data.ball.extraType, 'wide');
+  assert.equal(wideStumping.data.ball.isLegal, false);
+  assert.equal(wideStumping.data.ball.totalRuns, 1);
+
+  const illegalNoBallStumping = await req('/api/matches/rcb-mi/simulate', {
+    method: 'POST', token: adminToken,
+    body: { runs: 0, extraType: 'noball', isWicket: true, wicketType: 'stumped',
+      batter: 'Virat Kohli', nonStriker: 'Faf du Plessis', bowler: 'Jasprit Bumrah' },
+  });
+  assert.equal(illegalNoBallStumping.status, 400);
+
 test('contract: predictions locking, no double prediction, scoring & leaderboard', async () => {
   const adminLogin = await req('/api/auth/login', {
     method: 'POST',
