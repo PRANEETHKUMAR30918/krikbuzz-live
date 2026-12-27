@@ -1034,7 +1034,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       const remainingLegalBalls = maxBowlerLegalBalls(match.maxOvers) - bowlerLegalBalls;
       if (count > remainingLegalBalls) {
         return res.status(409).json({
-          error: `This batch could exceed the bowler quota; only ${remainingLegalBalls} legal delivery slots remain for this bowler`,
+          error: `This batch could exceed the maximum legal-ball quota for this bowler; only ${remainingLegalBalls} legal delivery slots remain`,
         });
       }
     }
