@@ -1110,3 +1110,60 @@ test('contract: authentication endpoints enforce an IP-based retry window', asyn
   assert.ok(Number(limited.headers.get('retry-after')) > 0);
   assert.ok(limited.data.retryAfterSec > 0);
 });
+
+
+test('delivery correction: admin-only, latest-ball guard, immutable audit, and recalculated score', async () => {
+  const fan = await req('/api/auth/signup', {
+    method: 'POST',
+    body: { email: 'correction-fan@test.com', password: 'password123', name: 'Correction Fan' },
+  });
+  const denied = await req('/api/admin/matches/rcb-mi/corrections', { token: fan.data.token });
+  assert.equal(denied.status, 403);
+
+  const admin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { email: ctx.config.adminEmail, password: ctx.config.adminPassword },
+  });
+  const token = admin.data.token;
+
+  const first = await req('/api/matches/rcb-mi/simulate', {
+    method: 'POST', token, body: { runs: 1 },
+  });
+  assert.equal(first.status, 201);
+  const second = await req('/api/matches/rcb-mi/simulate', {
+    method: 'POST', token, body: { runs: 2 },
+  });
+  assert.equal(second.status, 201);
+
+  const staleCorrection = await req(
+    `/api/admin/matches/rcb-mi/deliveries/${first.data.ball.id}/correct`,
+    { method: 'POST', token, body: { runs: 4, isWicket: false, reason: 'Fix earlier entry' } },
+  );
+  assert.equal(staleCorrection.status, 409);
+
+  const invalidReason = await req(
+    `/api/admin/matches/rcb-mi/deliveries/${second.data.ball.id}/correct`,
+    { method: 'POST', token, body: { runs: 4, isWicket: false, reason: 'no' } },
+  );
+  assert.equal(invalidReason.status, 400);
+
+  const corrected = await req(
+    `/api/admin/matches/rcb-mi/deliveries/${second.data.ball.id}/correct`,
+    { method: 'POST', token, body: { runs: 4, isWicket: false, reason: 'Correct scorer entry' } },
+  );
+  assert.equal(corrected.status, 200);
+  assert.equal(corrected.data.ball.totalRuns, 4);
+  assert.equal(corrected.data.correction.before.totalRuns, 2);
+  assert.equal(corrected.data.correction.after.totalRuns, 4);
+  assert.equal(corrected.data.audit, 'immutable');
+
+  const history = await req('/api/admin/matches/rcb-mi/corrections', { token });
+  assert.equal(history.status, 200);
+  assert.ok(history.data.corrections.some((item) => item.id === corrected.data.correction.id));
+
+  const report = await req('/api/matches/rcb-mi/report.csv');
+  assert.equal(report.status, 200);
+  assert.match(await report.headers.get('content-type'), /text\/csv/);
+  const csv = await report.headers.get('content-disposition');
+  assert.match(csv, /attachment/);
+});
