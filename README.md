@@ -162,6 +162,7 @@ The contract suite includes auth/role checks, prediction scoring and locking, ch
 | GET | `/api/admin/operations` | Admin-only runtime and WebSocket telemetry |
 | GET | `/api/admin/matches/:id/integrity` | Admin-only database and ball-sequence integrity report |
 | GET | `/api/admin/matches/:id/score-audit` | Admin-only independent scorecard consistency audit |
+| GET | `/api/admin/matches/:id/score-audit` | Admin-only independent scorecard consistency audit |
 | POST | `/api/matches/:id/chat` | Send `{ text }` |
 | POST | `/api/matches/:id/ask` | Ask `{ question }`; returns an answer |
 | POST | `/api/matches/:id/simulate` | Admin-only simulator control |
