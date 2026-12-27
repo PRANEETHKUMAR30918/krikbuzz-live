@@ -54,3 +54,14 @@ test('completed chase returns a final outcome rather than a live estimate', () =
   assert.equal(result.battingWinProbability, 100);
   assert.equal(result.status, 'chased');
 });
+
+
+test('configured isotonic curve is applied to live and what-if probabilities', () => {
+  const curve = [{ upperBound: 1, calibratedProbability: 0.42, sampleCount: 100 }];
+  const result = calculateChaseProbability(match, state, curve);
+  assert.equal(result.battingWinProbability, 42);
+  assert.equal(result.calibrationApplied, true);
+  assert.equal(result.method, 'isotonic-regression-match-grouped-v1');
+  const scenarios = buildWhatIfScenarios(match, state, curve);
+  assert.ok(scenarios.every((scenario) => scenario.battingWinProbability === 42));
+});
