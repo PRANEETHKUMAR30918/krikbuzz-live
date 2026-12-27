@@ -8,6 +8,7 @@ import {
   computeInningsScorecard,
   computeMatchState,
   formatDismissal,
+  getLineupState,
   formatBallBadge,
   buildMatchFacts,
 } from '../src/cricket.js';
@@ -40,6 +41,43 @@ test('ball badges retain extras and runs when a wicket falls on an extra deliver
   assert.equal(formatBallBadge({ isWicket: true, extraType: 'wide', totalRuns: 2 }), '2Wd+W');
   assert.equal(formatBallBadge({ isWicket: true, extraType: 'bye', totalRuns: 1 }), '1B+W');
   assert.equal(formatBallBadge({ isWicket: true, extraType: null, totalRuns: 0 }), 'W');
+});
+
+test('strike rotation accounts for completed runs, wides and over changes', () => {
+  const battingTeam = { players: ['A', 'B', 'C', 'D'] };
+  const bowlingTeam = { players: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11'] };
+  const lineup = (ball, legalBalls) => getLineupState(
+    battingTeam,
+    bowlingTeam,
+    { legalBalls },
+    [{ seq: 1, batter: 'A', nonStriker: 'B', bowler: 'P7', ...ball }]
+  );
+
+  assert.deepEqual(
+    (({ striker, nonStriker }) => [striker, nonStriker])(lineup({ isLegal: true, batterRuns: 1 }, 1)),
+    ['B', 'A'],
+    'one completed run rotates strike'
+  );
+  assert.deepEqual(
+    (({ striker, nonStriker }) => [striker, nonStriker])(lineup({ isLegal: false, extraType: 'wide', extras: 1 }, 0)),
+    ['A', 'B'],
+    'the mandatory wide penalty does not rotate strike'
+  );
+  assert.deepEqual(
+    (({ striker, nonStriker }) => [striker, nonStriker])(lineup({ isLegal: false, extraType: 'wide', extras: 2 }, 0)),
+    ['B', 'A'],
+    'one completed run on a wide rotates strike'
+  );
+  assert.deepEqual(
+    (({ striker, nonStriker }) => [striker, nonStriker])(lineup({ isLegal: true, extraType: 'bye', extras: 1 }, 1)),
+    ['B', 'A'],
+    'one bye rotates strike'
+  );
+  assert.deepEqual(
+    (({ striker, nonStriker }) => [striker, nonStriker])(lineup({ isLegal: true, batterRuns: 1 }, 6)),
+    ['A', 'B'],
+    'odd run plus end-of-over change swaps strike twice'
+  );
 });
 
 test('dismissal labels do not invent an unrecorded catcher or wicketkeeper', () => {
