@@ -110,7 +110,7 @@ export function AdminControls({ match, onSimulate }) {
             <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Runs off delivery</p>
             <div className="grid grid-cols-4 gap-1.5">
               {[0, 1, 2, 3, 4, 5, 6].map((value) => (
-                <button key={value} type="button" disabled={busy || (Boolean(extraType) && extraType !== 'noball')} aria-pressed={Number(runs) === value} onClick={() => setRuns(String(value))} className={`${buttonClass} ${Number(runs) === value ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300' : ''}`}>
+                <button key={value} type="button" disabled={busy || isWicket || (Boolean(extraType) && extraType !== 'noball' && value === 0)} aria-pressed={Number(runs) === value} onClick={() => setRuns(String(value))} className={`${buttonClass} ${Number(runs) === value ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300' : ''}`}>
                   {value === 0 ? 'Dot' : value}
                 </button>
               ))}
@@ -131,7 +131,7 @@ export function AdminControls({ match, onSimulate }) {
 
         <div className="rounded-lg border border-slate-800 bg-pitch-950/60 p-2.5 space-y-2">
           <label className="flex items-center gap-2 text-xs font-semibold text-slate-200">
-            <input type="checkbox" checked={isWicket} disabled={Boolean(extraType)} onChange={(event) => setIsWicket(event.target.checked)} />
+            <input type="checkbox" checked={isWicket} disabled={Boolean(extraType)} onChange={(event) => { setIsWicket(event.target.checked); if (event.target.checked) setRuns('0'); }} />
             Wicket on this delivery
           </label>
           {isWicket && (
