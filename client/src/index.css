@@ -117,3 +117,11 @@ html[data-theme='light'] .shadow-lg { --tw-shadow-color: rgb(15 23 42 / 0.08); }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Translucent pitch surfaces used by sticky navigation and floating panels. */
+html[data-theme='light'] [class~='bg-pitch-950/90'],
+html[data-theme='light'] [class~='bg-pitch-950/95'] { background-color: rgb(248 250 252 / 0.96) !important; }
+html[data-theme='light'] [class~='bg-pitch-900/70'],
+html[data-theme='light'] [class~='bg-pitch-950/70'] { background-color: rgb(255 255 255 / 0.92) !important; }
+html[data-theme='light'] [class~='bg-slate-950/70'],
+html[data-theme='light'] [class~='bg-slate-900/70'] { background-color: rgb(241 245 249 / 0.94) !important; }
