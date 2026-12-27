@@ -28,6 +28,20 @@ import {
   createAIService,
 } from '../src/ai.js';
 
+test('runtime refuses DATABASE_URL until the PostgreSQL repository is implemented', () => {
+  const previous = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = 'postgresql://localhost/krikbuzz';
+  try {
+    assert.throws(
+      () => loadConfig(),
+      /DATABASE_URL is not supported by the application runtime yet/
+    );
+  } finally {
+    if (previous === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previous;
+  }
+});
+
 test('bowler quota is one fifth of innings overs, rounded up', () => {
   assert.equal(maxBowlerLegalBalls(5), 6);
   assert.equal(maxBowlerLegalBalls(6), 12);
