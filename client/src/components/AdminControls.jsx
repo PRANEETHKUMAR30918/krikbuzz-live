@@ -107,7 +107,7 @@ export function AdminControls({ match, onSimulate }) {
             <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Runs off delivery</p>
             <div className="grid grid-cols-4 gap-1.5">
               {[0, 1, 2, 3, 4, 5, 6].map((value) => (
-                <button key={value} type="button" disabled={busy || Boolean(extraType)} aria-pressed={Number(runs) === value} onClick={() => setRuns(String(value))} className={`${buttonClass} ${Number(runs) === value ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300' : ''}`}>
+                <button key={value} type="button" disabled={busy || (Boolean(extraType) && extraType !== 'noball')} aria-pressed={Number(runs) === value} onClick={() => setRuns(String(value))} className={`${buttonClass} ${Number(runs) === value ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300' : ''}`}>
                   {value === 0 ? 'Dot' : value}
                 </button>
               ))}
