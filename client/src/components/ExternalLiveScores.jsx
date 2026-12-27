@@ -20,7 +20,7 @@ export function ExternalLiveScores() {
   }, []);
   const matches = state.matches || [];
   return (
-    <section className="mt-7 rounded-2xl border border-slate-800 bg-pitch-900/80 p-4" aria-label="External live cricket scores">
+    <section className="mt-7 rounded-2xl border border-slate-800 bg-pitch-900 p-4" aria-label="External live cricket scores">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-400">External live data</p><h2 className="mt-1 text-lg font-black text-white">Live cricket around the world</h2><p className="mt-1 text-[11px] text-slate-400">Independent provider scores · refreshed about every 60 seconds</p></div>
         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-emerald-300"><Radio className="h-3 w-3" /> SportScore feed</span>
@@ -30,7 +30,7 @@ export function ExternalLiveScores() {
       {state.loading && matches.length === 0 && <p className="mt-3 text-xs text-slate-500">Loading external live scores…</p>}
       {!state.loading && !state.error && matches.length === 0 && <p className="mt-3 text-xs text-slate-500">No external live matches are being reported right now.</p>}
       {matches.length > 0 && <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-        {matches.slice(0, 8).map((match) => <article key={match.id} className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+        {matches.slice(0, 8).map((match) => <article key={match.id} className="rounded-xl border border-slate-800 bg-slate-950 p-3">
           <div className="flex items-start justify-between gap-2"><p className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500">{match.competition || 'Cricket'} · {match.venue || 'Venue unavailable'}</p><span className="shrink-0 text-[9px] font-black uppercase text-emerald-300">{match.statusLabel}</span></div>
           <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
             <div className="min-w-0"><p className="truncate text-xs font-bold text-slate-200">{match.home.name}</p><p className="mt-1 font-mono text-lg font-black text-white">{match.home.scoreText || '—'}</p><p className="text-[10px] text-slate-500">{match.home.overs ? match.home.overs + ' ov' : ''}</p></div>
