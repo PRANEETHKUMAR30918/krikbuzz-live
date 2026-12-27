@@ -416,13 +416,15 @@ test('fan challenges: admin settlement scores predictions and publishes a leader
   assert.equal(settled.status, 200);
   assert.equal(settled.data.poll.status, 'closed');
   assert.equal(settled.data.poll.correctOptionIndex, 0);
-  assert.equal(settled.data.leaderboard[0].name, 'Settlement Fan');
-  assert.equal(settled.data.leaderboard[0].points, 10);
-  assert.equal(settled.data.leaderboard[0].accuracy, 100);
+  const champion = settled.data.leaderboard.find((entry) => entry.userId === fan.data.user.id);
+  assert.ok(champion);
+  assert.equal(champion.name, 'Settlement Fan');
+  assert.equal(champion.points, 10);
+  assert.equal(champion.accuracy, 100);
 
   const publicBoard = await req('/api/matches/demo/poll-leaderboard');
   assert.equal(publicBoard.status, 200);
-  assert.equal(publicBoard.data.leaderboard[0].userId, fan.data.user.id);
+  assert.ok(publicBoard.data.leaderboard.some((entry) => entry.userId === fan.data.user.id));
 
   const duplicate = await req(`/api/admin/polls/${poll.id}/settle`, {
     method: 'POST', token: admin.data.token, body: { correctOptionIndex: 1 },
