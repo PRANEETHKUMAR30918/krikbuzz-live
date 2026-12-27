@@ -730,6 +730,8 @@ export function createDatabase(config) {
         const after = {
           ...before,
           isLegal: Boolean(patch.isLegal),
+          over: patch.over ?? before.over,
+          ballInOver: patch.ballInOver ?? before.ballInOver,
           extraType: patch.extraType || null,
           batterRuns: patch.batterRuns,
           extras: patch.extras,
@@ -742,11 +744,11 @@ export function createDatabase(config) {
           aiGenerated: false,
         };
         db.prepare(
-          `UPDATE balls SET is_legal = ?, extra_type = ?, batter_runs = ?, extras = ?,
+          `UPDATE balls SET over = ?, ball_in_over = ?, is_legal = ?, extra_type = ?, batter_runs = ?, extras = ?,
              total_runs = ?, is_wicket = ?, wicket_type = ?, dismissed_batter = ?,
              commentary = ?, ai_generated = 0 WHERE id = ?`
         ).run(
-          after.isLegal ? 1 : 0, after.extraType, after.batterRuns, after.extras,
+          after.over, after.ballInOver, after.isLegal ? 1 : 0, after.extraType, after.batterRuns, after.extras,
           after.totalRuns, after.isWicket ? 1 : 0, after.wicketType,
           after.dismissedBatter, after.commentary, ballId
         );
