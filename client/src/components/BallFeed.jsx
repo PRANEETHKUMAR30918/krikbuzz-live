@@ -27,7 +27,7 @@ function ballBadge(ball) {
   return { label: String(ball.totalRuns), cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' };
 }
 
-export function BallFeed({ balls, loading }) {
+export function BallFeed({ balls, loading, hasOlderBalls = false, loadingOlderBalls = false, onLoadOlder }) {
   if (loading && balls.length === 0) {
     return (
       <div className="space-y-2.5 p-3">
@@ -119,6 +119,18 @@ export function BallFeed({ balls, loading }) {
           </article>
         );
       })}
+      {hasOlderBalls && (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={onLoadOlder}
+            disabled={loadingOlderBalls}
+            className="rounded-lg border border-slate-700 bg-pitch-900 px-4 py-2 text-xs font-semibold text-slate-300 transition hover:border-emerald-500/60 hover:text-white disabled:cursor-wait disabled:opacity-60"
+          >
+            {loadingOlderBalls ? 'Loading older deliveries…' : 'Load older deliveries'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
