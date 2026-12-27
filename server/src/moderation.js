@@ -81,36 +81,28 @@ export async function moderateMessage(text, aiService = null) {
   }
 
   if (aiService?.hasRemoteLLM) {
-    let llmResult;
     try {
-      llmResult = await aiService.checkModeration(text);
+      const llmResult = await aiService.checkModeration(text);
       if (llmResult && llmResult.allowed === false) {
         return {
           allowed: false,
-          reason: llmResult.reason || 'Message flagged by AI moderation for violating community guidelines.',
-          category: llmResult.category || 'ai-flagged',
+          reason: llmResult.reason || 'Message blocked by community moderation.',
+          category: llmResult.category || 'policy-violation',
           provider: aiService.provider,
         };
       }
+      if (llmResult && typeof llmResult.allowed === 'boolean') {
+        return { ...ruleResult, provider: aiService.provider };
+      }
     } catch {
-      return {
-        allowed: false,
-        unavailable: true,
-        reason: 'AI moderation is temporarily unavailable. Please retry shortly.',
-        category: 'moderation-unavailable',
-        provider: aiService.provider,
-      };
-    }
-    if (!llmResult || typeof llmResult.allowed !== 'boolean') {
-      return {
-        allowed: false,
-        unavailable: true,
-        reason: 'AI moderation returned an invalid response. Please retry shortly.',
-        category: 'moderation-unavailable',
-        provider: aiService.provider,
-      };
+      // Remote moderation is an enhancement, not a dependency for fan chat.
+      // Deterministic checks have already run and remain active during outages.
     }
   }
 
-  return ruleResult;
+  return {
+    ...ruleResult,
+    provider: aiService?.hasRemoteLLM ? 'rules-fallback' : 'rules',
+    moderationFallback: Boolean(aiService?.hasRemoteLLM),
+  };
 }
