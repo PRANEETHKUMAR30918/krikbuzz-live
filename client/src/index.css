@@ -109,6 +109,20 @@ html[data-theme='light'] input::placeholder,
 html[data-theme='light'] textarea::placeholder { color: #64748b; }
 html[data-theme='light'] [class~='hover:text-white']:hover { color: #0f172a !important; }
 html[data-theme='light'] .shadow-lg { --tw-shadow-color: rgb(15 23 42 / 0.08); }
+
+/* Accent text uses darker palette values on the light surfaces for WCAG AA. */
+html[data-theme='light'] .text-emerald-200,
+html[data-theme='light'] .text-emerald-300,
+html[data-theme='light'] .text-emerald-400,
+html[data-theme='light'] .text-emerald-500 { color: #065f46 !important; }
+html[data-theme='light'] .text-amber-200,
+html[data-theme='light'] .text-amber-300,
+html[data-theme='light'] .text-amber-400,
+html[data-theme='light'] .text-amber-500 { color: #92400e !important; }
+html[data-theme='light'] .bg-gradient-to-br {
+  background-image: none !important;
+  background-color: #ffffff !important;
+}
 @media (prefers-reduced-motion: reduce) {
   html[data-theme='light'] *, html[data-theme='light'] *::before, html[data-theme='light'] *::after {
     scroll-behavior: auto !important;
