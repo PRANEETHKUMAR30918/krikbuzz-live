@@ -16,7 +16,6 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **M4 — Predictions:** fans choose `0-5`, `6-10` or `11+` for an innings/over before it starts. A database uniqueness constraint prevents duplicate predictions; exact, adjacent and missed buckets score 10, 3 and 0 points.
 - **M5 — Fan chat:** persisted per-match chat, abuse/spam checks, and an atomic 5-message/10-second rate limit shared through Redis when configured. The in-memory limiter is for single-instance development only.
 - **Authentication protection:** signup and login attempts are throttled per client IP (30 attempts per 15 minutes by default); counters are shared through Redis when configured and process-local in single-instance development mode.
-- **M6 — Match AI:** delivery-fact commentary is available immediately; optional remote commentary can update asynchronously after output validation. Ask the Match uses a deterministic stored-facts resolver and refuses unknown/out-of-scope questions without sending them to an LLM.
 - **M7 — Product experience:** responsive React interface, loading/error states, accessible controls, offline cached scorecard data and mobile navigation.
 
 ### Additional capabilities
@@ -25,7 +24,6 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **Team and player directories:** discover teams and listed squad members from available match metadata, follow teams/players locally, filter to followed profiles, and open relevant match context. These directories do not fabricate career statistics or tournament records.
 - **Tournament and fixture administration:** administrators can create competitions, publish team-versus-team fixtures with venue and scheduled time, and update tournament/fixture lifecycle status, and link each fixture to an existing match centre after team-pair validation, prevent a match centre from being counted in multiple fixtures, browse published tournament schedules on the public homepage, and view a points table derived only from completed linked results (2 points for a win, 1 for a tie/no result), with net run rate derived from delivery records, the all-out full-quota rule, and abandoned fixtures counted as played with one no-result point per team. Net run rate is calculated from legal balls and runs in completed linked match scorecards; all-out innings are charged the full scheduled overs quota. Linked fixtures open the associated live match; unlinked fixtures remain schedule-only records with no fabricated score.
 
-- AI-generated innings summaries with three highlights (with deterministic fallback).
 - **Wicket alerts:** foreground browser notifications plus optional authenticated background Web Push using VAPID and encrypted `aes128gcm` payloads. Background push requires HTTPS and server-side VAPID keys.
 - Offline PWA shell and cached match/ball data.
 - Voice input for Ask the Match (English/Hindi where browser speech recognition supports them) and spoken answers through browser speech synthesis.
@@ -36,7 +34,6 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **Manual scoring console:** admins can record dot balls, run values, extras, dismissals and the striker/non-striker/bowler from the active team lineups. The server validates player membership, delivery inputs and format-aware maximum bowler quotas (one-fifth of scheduled innings overs, rounded up) before persisting the ball; striker rotation accounts for completed runs, wides, byes/leg-byes and over changes; completed match cycles require an explicit admin reset rather than silently restarting on the next scoring request; no-ball penalty runs are calculated by the scoring engine, and run-outs can be recorded on wides, no-balls, byes and leg-byes while preserving legal-ball accounting; wide deliveries also support stumpings and hit-wicket dismissals, while no-balls/byes/leg-byes remain restricted to run-outs in this scorer.
 - **Audited score corrections:** admins can correct the latest delivery in the active cycle with a mandatory reason. Before/after delivery snapshots, actor and timestamp are retained in an immutable correction log; corrected scorecards, analytics, reports and independent score audits read the corrected delivery. Corrections are blocked after innings completion, after later deliveries, or when that over has settled fan predictions. Affected over snapshots are invalidated. The admin scoring console also exposes a correction-history panel with expandable before/after summaries, the recorded reason, administrator ID and timestamp. An admin-only analytics endpoint and panel summarize correction volume, distinct deliveries corrected, correction rate per 100 recorded deliveries, and overlapping change categories.
 - **Player comparison:** compare batting and bowling figures side by side, with repeat appearances aggregated and strike rate/economy recalculated from the match scorecard. It is explicitly match-scoped, not a career-statistics feed.
-- **AI transparency:** admin telemetry reports remote requests/failures, validated commentary, deterministic fallbacks, grounded refusals and aggregate latency.
 - **Redis coordination:** cross-instance WebSocket fan-out, atomic chat/authentication rate limits, and a renewable simulator leader lease. Shared database persistence is still required for safe multi-instance deployment.
 - Optional Redis Pub/Sub adapter for cross-process event fan-out (not a substitute for shared persistence).
 - **Match intelligence:** transparent deterministic chase-probability heuristic and next-over what-if scenarios, explicitly labelled uncalibrated.
@@ -112,19 +109,6 @@ The repository includes a multi-stage, non-root Docker image and a single-instan
 5. Verify `http://localhost:4000/api/health` and inspect startup logs with `docker compose logs -f app`.
 
 The container runs as an unprivileged user and stores SQLite data in the persistent `app-data` volume. Back up that volume before upgrades. Redis-backed multi-instance deployment is deliberately not enabled by this Compose file: Redis Pub/Sub does not make SQLite safe for concurrent multi-host writers. See [ARCHITECTURE.md](ARCHITECTURE.md) before planning scale-out.
-## AI configuration
-
-The application supports Gemini, Groq, OpenRouter and OpenAI-compatible APIs. Set the required server-side moderation provider credential in the hosting environment. Keep secrets out of the repository and browser bundle.
-
-Example:
-
-```env
-GEMINI_API_KEY=replace-with-your-server-side-key
-GEMINI_MODEL=gemini-3.8-flash
-```
-
-Never put provider keys in React/Vite client environment variables or commit them to GitHub.
-
 ## Tests and build
 
 ```bash
