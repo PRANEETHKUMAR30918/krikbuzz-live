@@ -63,7 +63,7 @@ jobs:
           node server/scripts/migrate-postgres.js
           node server/scripts/migrate-postgres.js
           table_count=$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'")
-          test "$table_count" -eq 14
+          test "$table_count" -eq 15
       - name: Verify SQLite-to-PostgreSQL import and safety checks
         env:
           DATABASE_URL: postgresql://krikbuzz:ci-postgres-password@localhost:5432/krikbuzz_test

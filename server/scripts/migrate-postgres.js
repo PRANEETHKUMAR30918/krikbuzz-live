@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-import { spawn } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import path from 'node:path';
 
-const migrationFile = fileURLToPath(new URL('../migrations/postgres/001_initial_schema.sql', import.meta.url));
+const migrationFiles = [
+  '../migrations/postgres/001_initial_schema.sql',
+  '../migrations/postgres/002_fantasy_teams.sql',
+].map((file) => fileURLToPath(new URL(file, import.meta.url)));
 const databaseUrl = process.env.DATABASE_URL;
 
 if (!databaseUrl) {
@@ -11,20 +13,18 @@ if (!databaseUrl) {
   process.exit(1);
 }
 
-const child = spawn('psql', [databaseUrl, '-v', 'ON_ERROR_STOP=1', '-f', migrationFile], {
-  stdio: 'inherit',
-  env: process.env,
-});
-
-child.on('error', (error) => {
-  console.error('Could not start psql. Install the PostgreSQL client and ensure psql is on PATH.', error.message);
-  process.exitCode = 1;
-});
-child.on('exit', (code, signal) => {
-  if (signal) {
-    console.error(`PostgreSQL migration interrupted by ${signal}`);
-    process.exitCode = 1;
-  } else {
-    process.exitCode = code ?? 1;
+for (const migrationFile of migrationFiles) {
+  const result = spawnSync('psql', [databaseUrl, '-v', 'ON_ERROR_STOP=1', '-f', migrationFile], {
+    stdio: 'inherit',
+    env: process.env,
+  });
+  if (result.error) {
+    console.error('Could not start psql. Install the PostgreSQL client and ensure psql is on PATH.', result.error.message);
+    process.exit(1);
   }
-});
+  if (result.signal) {
+    console.error('PostgreSQL migration interrupted by ' + result.signal);
+    process.exit(1);
+  }
+  if (result.status !== 0) process.exit(result.status || 1);
+}

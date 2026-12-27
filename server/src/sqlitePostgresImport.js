@@ -14,6 +14,7 @@ export const SQLITE_EXPORT_TABLES = [
   'fan_poll_votes',
   'match_snapshots',
   'push_subscriptions',
+  'fantasy_teams',
 ];
 
 function quoteIdentifier(identifier) {
