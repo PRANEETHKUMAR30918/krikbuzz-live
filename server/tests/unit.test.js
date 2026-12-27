@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import assert from 'node:assert/strict';
 import {
   formatOvers,
+  maxBowlerLegalBalls,
   calcRunRate,
   computeInningsScorecard,
   computeMatchState,
@@ -23,6 +24,14 @@ import {
   verifyNumericGrounding,
   createAIService,
 } from '../src/ai.js';
+
+test('bowler quota is one fifth of innings overs, rounded up', () => {
+  assert.equal(maxBowlerLegalBalls(5), 6);
+  assert.equal(maxBowlerLegalBalls(6), 12);
+  assert.equal(maxBowlerLegalBalls(20), 24);
+  assert.equal(maxBowlerLegalBalls(50), 60);
+  assert.throws(() => maxBowlerLegalBalls(0), RangeError);
+});
 
 test('formatOvers counts legal balls only', () => {
   assert.equal(formatOvers(0), '0.0');
