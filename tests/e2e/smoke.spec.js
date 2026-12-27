@@ -33,6 +33,23 @@ test('fan can sign in through the browser and see the authenticated state', asyn
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
 });
 
+test('sign-in dialog has labelled controls and passes the accessibility scan', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sign in to Krikbuzz Live' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Email')).toBeVisible();
+  await expect(dialog.getByLabel('Password')).toBeVisible();
+
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  const blocking = results.violations.filter((violation) =>
+    ['critical', 'serious'].includes(violation.impact)
+  );
+  expect(blocking, blocking.map((item) => `${item.id}: ${item.help} (${item.nodes.length} nodes)`).join('\n')).toEqual([]);
+});
+
 test('home page accessibility scan reports no critical or serious WCAG 2A/2AA violations', async ({ page }, testInfo) => {
   await page.goto('/');
   await expect(page.locator('#root')).not.toBeEmpty();
