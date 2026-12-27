@@ -201,7 +201,7 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
       <div className="flex flex-wrap items-center gap-1.5 border-t border-amber-500/20 pt-2">
         <span className="mr-1 text-[10px] font-semibold text-slate-400">Quick scoring</span>
         {[0, 1, 2, 3, 4, 6].map((value) => (
-          <button key={value} type="button" disabled={busy} onClick={() => trigger({ runs: value, batter, nonStriker, bowler })} className={buttonClass}>{value === 0 ? 'Dot' : value}</button>
+          <button key={value} type="button" disabled={busy || bowlerQuotaRemaining === 0} onClick={() => trigger({ runs: value, batter, nonStriker, bowler })} className={buttonClass}>{value === 0 ? 'Dot' : value}</button>
         ))}
         <button type="button" disabled={busy} onClick={() => trigger({ action: 'ball' })} className={buttonClass}>
           <Zap className="mr-1 inline h-3 w-3 text-emerald-400" />Random
