@@ -133,7 +133,7 @@ npm test
 npm run build
 ```
 
-The contract suite includes auth/role checks, prediction scoring and locking, chat moderation/rate limits, poll voting rules, operations/integrity access control, Ask the Match grounding, Web Push route security, 50-client WebSocket fan-out and reconnect replay. Unit tests cover match-intelligence heuristics, what-if calculations, delivery-derived analytics and push-subscription validation. A test being present is not proof it passed in a particular environment; use the GitHub Actions run for the current commit as the verification record.
+The contract suite includes auth/role checks, prediction scoring and locking, fan challenge voting and admin settlement/leaderboard scoring, chat moderation/rate limits, operations/integrity access control, Ask the Match grounding, Web Push route security, 50-client WebSocket fan-out and reconnect replay. Unit tests cover match-intelligence heuristics, what-if calculations, delivery-derived analytics, push-subscription validation, migration/export checks and PostgreSQL import safety. CI also runs the PostgreSQL DDL/import integration checks, frontend build, Chromium/Firefox/WebKit smoke tests, selected axe accessibility audits and production container build. A test being present is not proof it passed in a particular environment; use the GitHub Actions run for the current commit as the verification record.
 
 ## API contract
 
@@ -147,7 +147,6 @@ The contract suite includes auth/role checks, prediction scoring and locking, ch
 | GET | `/api/tournaments/:id/standings` | Public points table from completed linked match centres |
 | POST | `/api/tournaments` | Admin-only tournament creation |
 | PATCH | `/api/tournaments/:id/status` | Admin-only tournament lifecycle update |
-| GET | `/api/tournaments/:id/fixtures` | List tournament fixtures |
 | POST | `/api/tournaments/:id/fixtures` | Admin-only fixture scheduling |
 | PATCH | `/api/fixtures/:id/status` | Admin-only fixture lifecycle update |
 | PATCH | `/api/fixtures/:id/match` | Admin-only link/unlink to an existing match centre; team pair must match |

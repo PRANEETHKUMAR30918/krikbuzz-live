@@ -46,7 +46,7 @@ This matrix maps the product's highest-value capabilities to the implementation 
 
 ## Recent scoring-engine hardening
 
-The latest scoring work additionally covers wide-ball stumpings and hit-wicket dismissals, correct wide-run bowling figures, format-aware bowler quotas, non-fabricated catcher/keeper labels, and ball badges that preserve extra runs when a wicket falls. These changes are covered by unit/contract tests and are being verified by CI on the current `main` head.
+The latest scoring work additionally covers wide-ball stumpings and hit-wicket dismissals, correct wide-run bowling figures, format-aware bowler quotas, non-fabricated catcher/keeper labels, and ball badges that preserve extra runs when a wicket falls. These changes are covered by unit/contract tests. Check the Actions run attached to the exact commit being evaluated for its verification result.
 
 
 ## Additional implemented capabilities (outside the 30-item evaluator list)
