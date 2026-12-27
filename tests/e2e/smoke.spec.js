@@ -17,6 +17,21 @@ test('match deep link renders the match centre on a mobile viewport', async ({ p
   await expect(page.getByRole('navigation', { name: 'Match centre navigation' })).toBeVisible();
 });
 
+
+test('fan can sign in through the browser and see the authenticated state', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Sign in to Krikbuzz Live' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Use Fan Demo' }).click();
+  await dialog.locator('form').getByRole('button', { name: 'Log in' }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Rohit Fan')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+});
+
 test('home page accessibility scan reports no critical or serious WCAG 2A/2AA violations', async ({ page }, testInfo) => {
   await page.goto('/');
   await expect(page.locator('#root')).not.toBeEmpty();
