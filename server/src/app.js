@@ -850,6 +850,54 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     if (!match) return res.status(404).json({ error: 'Match not found' });
 
     const body = req.body || {};
+    if (body.runs !== undefined && (!Number.isInteger(body.runs) || body.runs < 0 || body.runs > 6)) {
+      return res.status(400).json({ error: 'runs must be an integer between 0 and 6' });
+    }
+    const extraTypes = [null, 'wide', 'noball', 'bye', 'legbye'];
+    if (body.extraType !== undefined && !extraTypes.includes(body.extraType)) {
+      return res.status(400).json({ error: 'extraType must be wide, noball, bye, or legbye' });
+    }
+    const wicketTypes = ['bowled', 'caught', 'lbw', 'stumped', 'run out'];
+    if (body.wicketType !== undefined && !wicketTypes.includes(body.wicketType)) {
+      return res.status(400).json({ error: 'wicketType is not supported' });
+    }
+    if (body.isWicket !== undefined && typeof body.isWicket !== 'boolean') {
+      return res.status(400).json({ error: 'isWicket must be a boolean' });
+    }
+    if (body.isWicket && body.extraType) {
+      return res.status(400).json({ error: 'This scorer workflow does not combine wickets with extras' });
+    }
+    if (body.extraType && body.runs !== undefined && body.runs < 1) {
+      return res.status(400).json({ error: 'Extra deliveries must carry at least one run' });
+    }
+
+    const liveBalls = db.getCycleBalls(match.id, match.cycle);
+    const liveState = computeMatchState(match, liveBalls);
+    const battingPlayers = liveState.battingTeam?.players || [];
+    const bowlingPlayers = liveState.bowlingTeam?.players || [];
+    const selectedPlayers = [
+      ['batter', body.batter, battingPlayers],
+      ['nonStriker', body.nonStriker, battingPlayers],
+      ['bowler', body.bowler, bowlingPlayers],
+    ];
+    for (const [field, value, roster] of selectedPlayers) {
+      if (value !== undefined && (typeof value !== 'string' || !roster.includes(value))) {
+        return res.status(400).json({ error: `${field} must be selected from the active team lineup` });
+      }
+    }
+    if (body.batter && body.nonStriker && body.batter === body.nonStriker) {
+      return res.status(400).json({ error: 'Striker and non-striker must be different players' });
+    }
+    if (body.dismissedBatter !== undefined) {
+      const dismissed = [body.batter, body.nonStriker].filter(Boolean);
+      if (!dismissed.includes(body.dismissedBatter)) {
+        return res.status(400).json({ error: 'dismissedBatter must be the striker or non-striker' });
+      }
+      if (body.dismissedBatter === body.nonStriker && body.wicketType !== 'run out') {
+        return res.status(400).json({ error: 'Only a run out can dismiss the non-striker in this workflow' });
+      }
+    }
+
     const action = body.action === undefined ? 'ball' : body.action;
     if (!['ball', 'pause', 'resume', 'new_cycle'].includes(action)) {
       return res.status(400).json({
@@ -893,6 +941,10 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
         isWicket: body.isWicket,
         wicketType: body.wicketType,
         extraType: body.extraType,
+        batter: body.batter,
+        nonStriker: body.nonStriker,
+        bowler: body.bowler,
+        dismissedBatter: body.dismissedBatter,
       });
       results.push(simRes);
     }
