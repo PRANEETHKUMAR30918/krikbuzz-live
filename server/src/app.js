@@ -941,7 +941,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       return res.status(400).json({ error: 'isWicket must be a boolean' });
     }
     if (body.isWicket && body.extraType && !(body.wicketType === 'run out' || (body.extraType === 'wide' && ['stumped', 'hit wicket'].includes(body.wicketType)))) {
-      return res.status(400).json({ error: 'Only run outs are allowed on no-balls, byes and leg-byes; wides also allow stumpings' });
+      return res.status(400).json({ error: 'Only run outs are allowed on no-balls, byes and leg-byes; wides also allow stumpings and hit-wicket dismissals' });
     }
     if (body.extraType && body.extraType !== 'noball' && body.runs !== undefined && body.runs < 1) {
       return res.status(400).json({ error: 'Extra deliveries must carry at least one run' });
