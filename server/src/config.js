@@ -5,6 +5,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '../..');
 
 export function loadConfig(overrides = {}) {
+  if (process.env.DATABASE_URL) {
+    throw new Error(
+      'DATABASE_URL is not supported by the application runtime yet. PostgreSQL schema migrations are available, but the live repository still uses SQLite. Remove DATABASE_URL to avoid silently running against the wrong database.'
+    );
+  }
+
   const config = {
     port: Number(process.env.PORT || 4000),
     nodeEnv: process.env.NODE_ENV || 'development',
