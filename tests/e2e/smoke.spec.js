@@ -20,17 +20,8 @@ test('match deep link renders the match centre on a mobile viewport', async ({ p
 test('home page accessibility scan reports no critical or serious WCAG 2A/2AA violations', async ({ page }, testInfo) => {
   await page.goto('/');
   await expect(page.locator('#root')).not.toBeEmpty();
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-
-  await testInfo.attach('axe-accessibility-results', {
-    body: JSON.stringify(results, null, 2),
-    contentType: 'application/json',
-  });
-
-  const blocking = results.violations.filter((violation) =>
-    ['critical', 'serious'].includes(violation.impact)
-  );
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  await testInfo.attach('axe-accessibility-results', { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
+  const blocking = results.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact));
   expect(blocking, blocking.map((item) => `${item.id}: ${item.help} (${item.nodes.length} nodes)`).join('\n')).toEqual([]);
 });
