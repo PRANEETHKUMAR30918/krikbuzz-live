@@ -1163,7 +1163,7 @@ test('delivery correction: admin-only, latest-ball guard, immutable audit, and r
 
   const reportResponse = await fetch(`${ctx.baseUrl}/api/matches/rcb-mi/report.csv`);
   assert.equal(reportResponse.status, 200);
-  assert.match(reportResponse.headers.get('content-type'), /text\\/csv/);
+  assert.ok(reportResponse.headers.get('content-type').includes('text/csv'));
   assert.match(reportResponse.headers.get('content-disposition'), /attachment/);
   const csv = await reportResponse.text();
   assert.match(csv, new RegExp(`"${second.data.ball.seq}"`));
