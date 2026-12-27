@@ -5,7 +5,7 @@ import { computeMatchState, formatOvers } from './cricket.js';
 import { generateRuleCommentary } from './ai.js';
 import { settleOverPredictions } from './predictions.js';
 
-const WICKET_TYPES = ['caught', 'bowled', 'lbw', 'caught', 'stumped', 'run out', 'hit wicket'];
+const WICKET_TYPES = ['caught', 'bowled', 'lbw', 'stumped', 'run out', 'hit wicket'];
 
 function weightedPick(entries) {
   const total = entries.reduce((sum, [, w]) => sum + w, 0);
