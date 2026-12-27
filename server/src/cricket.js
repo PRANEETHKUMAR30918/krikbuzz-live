@@ -339,8 +339,8 @@ export function formatDismissal(ball) {
   const bowler = ball.bowler || 'bowler';
   if (type === 'bowled') return `b ${bowler}`;
   if (type === 'lbw') return `lbw b ${bowler}`;
-  if (type === 'caught') return `c & b ${bowler}`;
-  if (type === 'stumped') return `st wk b ${bowler}`;
+  if (type === 'caught') return `c (fielder not recorded) b ${bowler}`;
+  if (type === 'stumped') return `st (keeper not recorded) b ${bowler}`;
   if (type === 'run out') return 'run out';
   return `${type} b ${bowler}`;
 }
