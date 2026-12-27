@@ -1161,9 +1161,14 @@ test('delivery correction: admin-only, latest-ball guard, immutable audit, and r
   assert.equal(history.status, 200);
   assert.ok(history.data.corrections.some((item) => item.id === corrected.data.correction.id));
 
-  const report = await req('/api/matches/rcb-mi/report.csv');
-  assert.equal(report.status, 200);
-  assert.match(await report.headers.get('content-type'), /text\/csv/);
-  const csv = await report.headers.get('content-disposition');
-  assert.match(csv, /attachment/);
+  const reportResponse = await fetch(`${ctx.baseUrl}/api/matches/rcb-mi/report.csv`);
+  assert.equal(reportResponse.status, 200);
+  assert.match(reportResponse.headers.get('content-type'), /text\\/csv/);
+  assert.match(reportResponse.headers.get('content-disposition'), /attachment/);
+  const csv = await reportResponse.text();
+  assert.match(csv, new RegExp(`"${second.data.ball.seq}"`));
+  assert.match(csv, /"4"/);
+  const scoreAudit = await req('/api/admin/matches/rcb-mi/score-audit', { token });
+  assert.equal(scoreAudit.status, 200);
+  assert.equal(scoreAudit.data.status, 'consistent');
 });
