@@ -101,6 +101,8 @@ export default function App() {
       setError('');
       setMatch(null);
       setBalls([]);
+      setHasOlderBalls(false);
+      setOlderBallsError('');
       setSocketBootstrap(null);
       setLeaderboard([]);
       setMyPredictions([]);
@@ -253,7 +255,7 @@ export default function App() {
         // If ball belongs to a new cycle, reset visible feed cleanly
         const filtered =
           prev.length > 0 && msg.cycle && prev[0].cycle !== msg.cycle ? [] : prev;
-        const next = [msg, ...filtered].slice(0, 5000);
+        const next = [msg, ...filtered];
         cacheOfflineData(`balls_${selectedMatchId}`, next.slice(0, 60));
         return next;
       });
@@ -326,6 +328,7 @@ export default function App() {
     onCycleReset: (msg) => {
       setBalls([]);
       setHasOlderBalls(false);
+      setOlderBallsError('');
       setInningsSummaries([]);
       setMyPredictions([]);
       if (msg.match) {
@@ -415,7 +418,7 @@ export default function App() {
       setBalls((previous) => {
         const known = new Set(previous.map((ball) => ball.seq));
         const older = page.balls.filter((ball) => !known.has(ball.seq));
-        return [...previous, ...older].sort((left, right) => right.seq - left.seq).slice(0, 5000);
+        return [...previous, ...older].sort((left, right) => right.seq - left.seq);
       });
       setHasOlderBalls(Boolean(page.hasMore));
     } catch (err) {
