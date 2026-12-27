@@ -965,14 +965,6 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
         return res.status(400).json({ error: `${field} must be selected from the active team lineup` });
       }
     }
-    if (body.bowler) {
-      const bowlerLegalBalls = liveBalls.filter((ball) =>
-        ball.innings === liveState.innings && ball.bowler === body.bowler && ball.isLegal
-      ).length;
-      if (bowlerLegalBalls >= maxBowlerLegalBalls(match.maxOvers)) {
-        return res.status(409).json({ error: 'This bowler has completed the maximum legal-ball quota for this innings' });
-      }
-    }
     if (body.batter && body.nonStriker && body.batter === body.nonStriker) {
       return res.status(400).json({ error: 'Striker and non-striker must be different players' });
     }
@@ -1027,6 +1019,17 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       return res.status(400).json({ error: 'count must be an integer between 1 and 12' });
     }
     const count = requestedCount;
+    if (body.bowler) {
+      const bowlerLegalBalls = liveBalls.filter((ball) =>
+        ball.innings === liveState.innings && ball.bowler === body.bowler && ball.isLegal
+      ).length;
+      const remainingLegalBalls = maxBowlerLegalBalls(match.maxOvers) - bowlerLegalBalls;
+      if (count > remainingLegalBalls) {
+        return res.status(409).json({
+          error: `This batch could exceed the bowler quota; only ${remainingLegalBalls} legal delivery slots remain for this bowler`,
+        });
+      }
+    }
     const results = [];
     for (let i = 0; i < count; i++) {
       const simRes = await simulator.bowlOneBall(match.id, {
