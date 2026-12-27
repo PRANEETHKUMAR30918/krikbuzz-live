@@ -88,7 +88,7 @@ The Vite development server runs at http://localhost:5173 and proxies `/api` and
 
 ## Demo accounts
 
-These credentials are for local development only. Change them before any public deployment.
+These credentials are for local development only. Production deployments use the configured `ADMIN_EMAIL`/`ADMIN_PASSWORD` and `FAN_EMAIL`/`FAN_PASSWORD` values. The sign-in screen provides a rate-limited **Continue as Demo Fan** action that does not expose the fan password; public demo access is fan-only. Admin access always requires the private deployment credentials.
 
 | Role | Email | Password |
 | --- | --- | --- |
