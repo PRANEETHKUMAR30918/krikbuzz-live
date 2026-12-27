@@ -67,30 +67,24 @@ test('home page accessibility scan reports no critical or serious WCAG 2A/2AA vi
 });
 
 
-test('theme toggle switches between light and dark and persists after reload', async ({ page }) => {
+test('dark theme is enforced and remains dark after reload', async ({ page }) => {
   await page.goto('/');
-  const toggle = page.getByRole('button', { name: 'Switch to light mode' });
-  await expect(toggle).toBeVisible();
-  await toggle.click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.getByRole('button', { name: 'Switch to dark mode' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveJSProperty('style.colorScheme', 'dark');
+  await expect(page.getByRole('button', { name: /switch to (light|dark) mode/i })).toHaveCount(0);
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
-test('match centre has no critical or serious WCAG violations in light theme', async ({ page }, testInfo) => {
+test('match centre has no critical or serious WCAG violations in dark theme', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  const toggle = page.getByRole('button', { name: 'Switch to light mode' });
-  await toggle.click();
   await page.goto('/?page=match&match=demo');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('navigation', { name: 'Match centre navigation' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Fantasy XI builder' })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Player comparison' })).toHaveCount(1);
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  await testInfo.attach('axe-match-centre-light', { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
+  await testInfo.attach('axe-match-centre-dark', { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
   const blocking = results.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact));
   expect(blocking, blocking.map((item) => `${item.id}: ${item.help} (${item.nodes.length} nodes)`).join('\\n')).toEqual([]);
 });
