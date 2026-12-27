@@ -20,8 +20,8 @@ try {
     trainedAt: new Date().toISOString(),
   };
   fs.mkdirSync(path.dirname(path.resolve(outputPath)), { recursive: true });
-  fs.writeFileSync(outputPath, JSON.stringify(artifact, null, 2) + '\\n', { flag: 'wx', mode: 0o600 });
-  process.stdout.write(JSON.stringify({ outputPath, ...artifact }, null, 2) + '\\n');
+  fs.writeFileSync(outputPath, JSON.stringify(artifact, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+  process.stdout.write(JSON.stringify({ outputPath, ...artifact }, null, 2) + '\n');
   if (!artifact.holdout.brierImproved || !artifact.holdout.calibrationErrorImproved) process.exitCode = 1;
 } catch (error) {
   console.error('Calibration training failed: ' + error.message);
