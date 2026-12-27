@@ -490,7 +490,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       if (raw === undefined) return name === 'since' ? 0 : null;
       if (
         typeof raw !== 'string' ||
-        !/^(0|[1-9]\\d*)$/.test(raw) ||
+        !/^(0|[1-9]\d*)$/.test(raw) ||
         !Number.isSafeInteger(Number(raw))
       ) return NaN;
       return Number(raw);
