@@ -9,7 +9,7 @@ import {
   signToken,
   createAuthMiddleware,
 } from './auth.js';
-import { computeMatchState, buildMatchFacts } from './cricket.js';
+import { computeMatchState, buildMatchFacts, maxBowlerLegalBalls } from './cricket.js';
 import {
   isValidBucket,
   isOverLocked,
@@ -881,6 +881,15 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     if (body.isWicket && dismissedBatter === existing.nonStriker && body.wicketType !== 'run out') return res.status(400).json({ error: 'Only a run out can dismiss the non-striker in this workflow' });
     const extraType = body.extraType || null;
     const isLegal = !['wide', 'noball'].includes(extraType);
+    if (isLegal) {
+      const bowlerLegalBalls = deliveries.filter((ball) =>
+        ball.innings === existing.innings && ball.id !== existing.id &&
+        ball.bowler === existing.bowler && ball.isLegal
+      ).length;
+      if (bowlerLegalBalls >= maxBowlerLegalBalls(match.maxOvers)) {
+        return res.status(409).json({ error: 'This correction would exceed the bowler legal-ball quota' });
+      }
+    }
     const legalBallsBefore = deliveries.filter((ball) => ball.innings === existing.innings && ball.seq < existing.seq && ball.isLegal).length;
     const patch = {
       isLegal,
@@ -954,6 +963,14 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     for (const [field, value, roster] of selectedPlayers) {
       if (value !== undefined && (typeof value !== 'string' || !roster.includes(value))) {
         return res.status(400).json({ error: `${field} must be selected from the active team lineup` });
+      }
+    }
+    if (body.bowler) {
+      const bowlerLegalBalls = liveBalls.filter((ball) =>
+        ball.innings === liveState.innings && ball.bowler === body.bowler && ball.isLegal
+      ).length;
+      if (bowlerLegalBalls >= maxBowlerLegalBalls(match.maxOvers)) {
+        return res.status(409).json({ error: 'This bowler has completed the maximum legal-ball quota for this innings' });
       }
     }
     if (body.batter && body.nonStriker && body.batter === body.nonStriker) {
