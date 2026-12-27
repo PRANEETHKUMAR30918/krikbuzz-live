@@ -49,6 +49,7 @@ export default function App() {
   const [balls, setBalls] = useState([]);
   const [hasOlderBalls, setHasOlderBalls] = useState(false);
   const [loadingOlderBalls, setLoadingOlderBalls] = useState(false);
+  const [olderBallsError, setOlderBallsError] = useState('');
   const [socketBootstrap, setSocketBootstrap] = useState(null);
   const [leaderboard, setLeaderboard] = useState([]);
   const [myPredictions, setMyPredictions] = useState([]);
@@ -410,12 +411,15 @@ export default function App() {
     setLoadingOlderBalls(true);
     try {
       const page = await api.getBallsBefore(selectedMatchId, oldestSeq, 120);
+      setOlderBallsError('');
       setBalls((previous) => {
         const known = new Set(previous.map((ball) => ball.seq));
         const older = page.balls.filter((ball) => !known.has(ball.seq));
         return [...previous, ...older].sort((left, right) => right.seq - left.seq).slice(0, 5000);
       });
       setHasOlderBalls(Boolean(page.hasMore));
+    } catch (err) {
+      setOlderBallsError(err.message || 'Unable to load older deliveries');
     } finally {
       setLoadingOlderBalls(false);
     }
@@ -606,7 +610,7 @@ export default function App() {
                   tabIndex={0}
                 >
                   {leftTab === 'feed' ? (
-                    <BallFeed balls={balls} loading={loading} hasOlderBalls={hasOlderBalls} loadingOlderBalls={loadingOlderBalls} onLoadOlder={handleLoadOlderBalls} />
+                    <BallFeed balls={balls} loading={loading} hasOlderBalls={hasOlderBalls} loadingOlderBalls={loadingOlderBalls} olderBallsError={olderBallsError} onLoadOlder={handleLoadOlderBalls} />
                   ) : (
                     <ScorecardTab key={selectedMatchId} match={match} />
                   )}
