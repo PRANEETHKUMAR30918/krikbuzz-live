@@ -125,9 +125,6 @@ export function loadConfig(overrides = {}) {
       missing.push('distinct ADMIN_PASSWORD and FAN_PASSWORD values');
     }
     if (!originsAreValid) missing.push('CORS_ORIGIN (comma-separated exact HTTP(S) origins; no wildcard)');
-    if (config.aiProvider === 'grounded-local') {
-      missing.push('AI provider API key (GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY) for AI moderation');
-    }
     if (missing.length) {
       throw new Error(`Unsafe production configuration. Set: ${missing.join(', ')}`);
     }
