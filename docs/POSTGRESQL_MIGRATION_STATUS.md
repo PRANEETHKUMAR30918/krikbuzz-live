@@ -1,24 +1,27 @@
-# PostgreSQL migration status
+# PostgreSQL schema baseline (not yet the application runtime)
 
-## Current verified architecture
+This folder provides the first PostgreSQL DDL baseline, translated from the current SQLite schema. It covers 13 tables and 9 indexes.
 
-The application currently uses Node's synchronous `node:sqlite` API. The database module exposes a synchronous repository contract, and HTTP handlers, WebSocket hydration, the simulator, authentication middleware, and tests call these methods synchronously.
+## Apply the schema
 
-A PostgreSQL driver such as `pg` is asynchronous. Replacing SQLite with PostgreSQL is not a connection-string change: it requires converting the repository contract and every call site to async, introducing ordered migrations and transaction boundaries, and validating concurrent scoring/idempotency semantics.
+Requirements: PostgreSQL and the `psql` client installed, and a database already created.
 
-## Safety decision
+```bash
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DBNAME node server/scripts/migrate-postgres.js
+```
 
-Do not enable a PostgreSQL URL while the synchronous SQLite repository is still active. Do not claim multi-instance persistence is solved by adding a PostgreSQL package or a schema file. Doing so would create a misleading deployment mode and risk losing or reordering ball events.
+The migration runs in a transaction and creates a `schema_migrations` ledger. It is safe to re-run because DDL and the ledger insert are idempotent.
 
-## Required migration sequence
+## Important limitation
 
-1. Define a repository interface and make every persistence method async.
-2. Implement the PostgreSQL repository with parameterized queries and explicit transactions for ball insertion, match sequence advancement, correction audit, poll voting, and snapshots.
-3. Add versioned PostgreSQL migrations for all tables, constraints, and indexes.
-4. Add a one-time SQLite export/import utility with row counts, foreign-key checks, and deterministic ID preservation.
-5. Run unit and contract suites against both adapters; run multi-instance tests against shared PostgreSQL and Redis.
-6. Only then make PostgreSQL the production default and remove SQLite-only deployment claims.
+**This does not switch Krikbuzz Live to PostgreSQL.** The running application still uses Node's synchronous `node:sqlite` repository. HTTP handlers, WebSocket hydration, simulator, authentication and scoring logic rely on synchronous return values. The PostgreSQL DDL is a prerequisite for the repository migration, not proof that the app can run against PostgreSQL.
 
-## Current status
+The runtime conversion must:
+1. Introduce a fully asynchronous repository contract.
+2. Implement PostgreSQL methods using parameterized queries.
+3. make ball insert + match sequence advancement + snapshot/correction writes transactional.
+4. Convert every HTTP, WebSocket, simulator, push and auth callsite to await repository operations.
+5. Run all existing tests against PostgreSQL and retain SQLite compatibility during migration.
+6. Verify two independent app processes share the same PostgreSQL database and Redis pub/sub.
 
-**Not complete.** SQLite remains the only application database. The browser and accessibility CI added alongside this document does not change that fact.
+Do not set a production `DATABASE_URL` or claim multi-instance persistence is PostgreSQL-backed until those steps and integration tests pass.
