@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
-export function AuthModal({ open, onClose, onLogin, onSignup }) {
+export function AuthModal({ open, onClose, onLogin, onSignup, onDemoLogin }) {
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -76,15 +76,17 @@ export function AuthModal({ open, onClose, onLogin, onSignup }) {
     }
   }
 
-  function fillDemo(type) {
-    setMode('login');
+  async function handleDemoLogin() {
     setError('');
-    if (type === 'admin') {
-      setEmail('admin@krikbuzz.live');
-      setPassword('admin123');
-    } else {
-      setEmail('fan@krikbuzz.live');
-      setPassword('fan123');
+    setLoading(true);
+    try {
+      await onDemoLogin();
+      setPassword('');
+      onClose();
+    } catch (err) {
+      setError(err.message || 'Demo login failed');
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -207,24 +209,19 @@ export function AuthModal({ open, onClose, onLogin, onSignup }) {
 
         <div className="mt-4 border-t border-slate-800 pt-3">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
-            Quick Demo Accounts
+            Demo access
           </p>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => fillDemo('fan')}
-              className="rounded-lg border border-slate-700 bg-pitch-950 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300 hover:border-emerald-500/40"
-            >
-              Use Fan Demo
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemo('admin')}
-              className="rounded-lg border border-slate-700 bg-pitch-950 px-2.5 py-1.5 text-[11px] font-semibold text-amber-300 hover:border-amber-500/40"
-            >
-              Use Admin Demo
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleDemoLogin}
+            disabled={loading}
+            className="w-full rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-[11px] font-semibold text-emerald-300 hover:border-emerald-500/60 disabled:opacity-50"
+          >
+            {loading ? 'Please wait…' : 'Continue as Demo Fan'}
+          </button>
+          <p className="mt-2 text-[10px] text-slate-500">
+            Admin access requires the deployment administrator credentials.
+          </p>
         </div>
       </div>
     </div>
