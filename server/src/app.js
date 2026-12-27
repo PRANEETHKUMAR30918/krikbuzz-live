@@ -1014,6 +1014,9 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       return res.json({ match: hydrated });
     }
 
+    if (liveState.innings2.isComplete) {
+      return res.status(409).json({ error: 'Match cycle is complete; start a new cycle explicitly before scoring again' });
+    }
     const requestedCount = body.count === undefined ? 1 : Number(body.count);
     if (!Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 12) {
       return res.status(400).json({ error: 'count must be an integer between 1 and 12' });
