@@ -99,14 +99,14 @@ Copy `.env.example` to `.env` to override local demo credentials and configure o
 
 ## Gemini API integration
 
-Krikbuzz supports Google's Gemini Developer API for AI-generated ball commentary, innings summaries, cricket-question wording normalization, and an additional live-chat moderation check. The Gemini key is used only by the backend. Deterministic, data-grounded logic remains the fallback if no provider is configured or Gemini is unavailable.
+Krikbuzz uses Google's Gemini Developer API as its only remote AI provider for AI-generated ball commentary, innings summaries, cricket-question wording normalization, and an additional live-chat moderation check. The Gemini key is used only by the backend. Production startup requires GEMINI_API_KEY; deterministic, data-grounded logic remains a resilience fallback when a Gemini request fails or is rate-limited. Match facts and numeric answers remain grounded in stored scorecard data.
 
 1. Create an API key in [Google AI Studio](https://aistudio.google.com/apikey).
 2. For local development, add `GEMINI_API_KEY=your-key` to the private root `.env` file. Keep `GEMINI_MODEL=gemini-3.8-flash` unless you intentionally select another model available to your API project.
 3. For Render, add `GEMINI_API_KEY` and `GEMINI_MODEL` under the service's **Environment** settings. Do not add the key to frontend/Vite variables, source code, or Git.
 4. Redeploy/restart the backend. Check `GET /api/ai/status` for the selected provider and model; this endpoint reports configuration only, not a successful API call. Admin operations metrics record remote requests, failures, and fallback counts.
 
-If the key is absent, Krikbuzz continues using grounded local commentary, summaries, question handling, and rule-based moderation. Gemini is an enhancement, not a startup requirement. Never paste API keys into issue reports, chat messages, screenshots, or commit history.
+GEMINI_API_KEY is required in production. Local development can still run without a key for deterministic fallback testing, but AI-generated features will not make remote Gemini requests until the key is configured. No Groq, OpenRouter, or OpenAI provider is selected as a fallback. If Gemini is temporarily unavailable, the application uses clearly tracked deterministic fallback behavior so live scoring and chat are not taken offline. Never paste API keys into issue reports, chat messages, screenshots, or commit history.
 
 ## Container deployment
 
