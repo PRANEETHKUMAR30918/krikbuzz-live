@@ -473,6 +473,23 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     const match = db.getMatch(req.params.id);
     if (!match) return res.status(404).json({ error: 'Match not found' });
 
+    if (req.query.recent !== undefined) {
+      const recent = typeof req.query.recent === 'string' && /^(0|[1-9]\\d*)$/.test(req.query.recent)
+        ? Number(req.query.recent) : NaN;
+      if (!Number.isSafeInteger(recent) || recent < 1 || recent > 500) {
+        return res.status(400).json({ error: 'recent must be an integer between 1 and 500' });
+      }
+      const page = db.getRecentCycleBalls(match.id, match.cycle, recent + 1);
+      const hasOlderBalls = page.length > recent;
+      return res.json({
+        match: hydrateMatch(match),
+        cycle: match.cycle,
+        lastSeq: match.lastSeq,
+        balls: hasOlderBalls ? page.slice(0, recent) : page,
+        hasOlderBalls,
+      });
+    }
+
     const balls = db.getCycleBalls(match.id, match.cycle);
     return res.json({
       match: hydrateMatch(match),
@@ -500,12 +517,27 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       return res.status(400).json({ error: 'since must be a non-negative safe integer sequence number' });
     }
 
+    const before = parseNonNegativeCursor(req.query.before, 'before');
+    if (req.query.before !== undefined && (!Number.isSafeInteger(before) || before < 1)) {
+      return res.status(400).json({ error: 'before must be a positive safe integer sequence number' });
+    }
+    if (req.query.before !== undefined && (req.query.since !== undefined || req.query.limit === undefined)) {
+      return res.status(400).json({ error: 'before pagination requires limit and cannot be combined with since' });
+    }
+
     // Supplying limit opts into bounded cursor pagination. Omitting it keeps
     // the backwards-compatible complete-history response for existing clients.
     if (req.query.limit !== undefined) {
       const limit = parseNonNegativeCursor(req.query.limit, 'limit');
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 5000) {
         return res.status(400).json({ error: 'limit must be an integer between 1 and 5000' });
+      }
+      if (req.query.before !== undefined) {
+        const page = db.getBallsBefore(match.id, match.cycle, before, limit + 1);
+        const hasMore = page.length > limit;
+        const balls = hasMore ? page.slice(0, limit) : page;
+        const nextCursor = hasMore && balls.length ? balls[balls.length - 1].seq : null;
+        return res.json({ balls, nextCursor, hasMore, direction: 'older' });
       }
       const page = db.getBallsSince(match.id, since, limit + 1);
       const hasMore = page.length > limit;
