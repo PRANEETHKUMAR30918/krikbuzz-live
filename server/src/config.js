@@ -15,6 +15,10 @@ export function loadConfig(overrides = {}) {
     port: Number(process.env.PORT || 4000),
     nodeEnv: process.env.NODE_ENV || 'development',
     winProbabilityCalibrationFile: process.env.WIN_PROBABILITY_CALIBRATION_FILE || '',
+    cricketLiveEnabled: process.env.CRICKET_LIVE_ENABLED !== 'false',
+    sportScoreBaseUrl: process.env.SPORTSCORE_API_BASE_URL || 'https://sportscore.com',
+    sportScoreCacheMs: Number(process.env.SPORTSCORE_CACHE_MS || 30000),
+    sportScoreTimeoutMs: Number(process.env.SPORTSCORE_TIMEOUT_MS || 8000),
     dbPath: process.env.DB_PATH
       ? path.resolve(process.env.DB_PATH)
       : path.join(rootDir, 'data', 'krikbuzz.db'),
@@ -76,6 +80,8 @@ export function loadConfig(overrides = {}) {
     ['AUTH_RATE_LIMIT_MAX', config.authRateLimitMax],
     ['AUTH_RATE_LIMIT_WINDOW_MS', config.authRateLimitWindowMs],
     ['LLM_TIMEOUT_MS', config.llmTimeoutMs],
+    ['SPORTSCORE_CACHE_MS', config.sportScoreCacheMs],
+    ['SPORTSCORE_TIMEOUT_MS', config.sportScoreTimeoutMs],
   ]) {
     if (!Number.isSafeInteger(value) || value < 1) {
       throw new Error(`${name} must be a positive safe integer`);

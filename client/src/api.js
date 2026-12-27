@@ -75,6 +75,7 @@ async function request(path, { method = 'GET', body, token } = {}) {
 
 export const api = {
   health: () => request('/api/health'),
+  getExternalLiveScores: () => request('/api/cricket/live'),
   getOperations: () => request('/api/admin/operations'),
   getMatchIntegrity: (id) => request(`/api/admin/matches/${encodeURIComponent(id)}/integrity`),
   getMatchScoreAudit: (id) => request(`/api/admin/matches/${encodeURIComponent(id)}/score-audit`),

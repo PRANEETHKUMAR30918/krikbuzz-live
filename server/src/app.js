@@ -22,7 +22,7 @@ import { validatePushSubscription } from './webPush.js';
 import { buildMatchReportCsv } from './reporting.js';
 import { buildMatchScoreAudit } from './scoreAudit.js';
 
-export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pushService, winProbabilityCalibration = null }) {
+export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pushService, cricketLiveService = null, winProbabilityCalibration = null }) {
   const app = express();
   const { optionalAuth, requireAuth, requireRole } = createAuthMiddleware({
     db,
@@ -87,6 +87,17 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
   // -------------------------------------------------------
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
+  });
+
+  // Provider scores remain separate from the demo ledger: this source does not
+  // guarantee a complete, ordered ball-by-ball delivery stream.
+  app.get('/api/cricket/live', async (_req, res) => {
+    if (!cricketLiveService) return res.status(503).json({ error: 'External cricket scores are not configured', matches: [] });
+    try {
+      return res.json(await cricketLiveService.getLiveScores());
+    } catch {
+      return res.status(502).json({ provider: 'SportScore', error: 'External live scores are temporarily unavailable', matches: [], stale: false });
+    }
   });
 
   app.get('/api/push/public-key', (_req, res) => {

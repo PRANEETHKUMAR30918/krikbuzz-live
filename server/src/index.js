@@ -9,6 +9,7 @@ import { createWsHub } from './wsHub.js';
 import { createSimulator } from './simulator.js';
 import { createApp } from './app.js';
 import { createWebPushService } from './webPush.js';
+import { createCricketLiveService } from './cricketLive.js';
 
 export async function startServer(configOverrides = {}) {
   const config = loadConfig(configOverrides);
@@ -25,6 +26,7 @@ export async function startServer(configOverrides = {}) {
   const pubsub = await createPubSub(config);
   const aiService = createAIService(config);
   const pushService = createWebPushService(config, db);
+  const cricketLiveService = createCricketLiveService(config);
 
   const server = http.createServer();
   const wsHub = createWsHub({ server, db, pubsub });
@@ -36,6 +38,7 @@ export async function startServer(configOverrides = {}) {
     config,
     aiService,
     pushService,
+    cricketLiveService,
     winProbabilityCalibration,
     wsHub,
     simulator,
@@ -72,6 +75,7 @@ export async function startServer(configOverrides = {}) {
     config,
     aiService,
     pushService,
+    cricketLiveService,
     wsHub,
     simulator,
     pubsub,

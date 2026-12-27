@@ -1,10 +1,10 @@
 # Krikbuzz Live 🏏
 
-A real-time, mobile-first AI cricket match centre built with Node.js, Express, WebSockets, SQLite and React.
+A real-time, mobile-first AI cricket match centre built with Node.js, Express, WebSockets, SQLite and React, with an optional external live-score feed.
 
 ## Product
 
-Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan predictions, leaderboard, moderated chat and match-grounded AI into one responsive match centre. The seeded India vs Australia match is a demo simulation, not a real external live-data feed.
+Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan predictions, leaderboard, moderated chat and match-grounded AI into one responsive match centre. The seeded India vs Australia match remains a demo simulation. The homepage also displays a separate SportScore external live-score feed when available. SportScore's free feed refreshes on a roughly 30–60 second cadence, requires visible attribution, and does not guarantee a complete ball-by-ball delivery stream; external scores are never injected into the sequenced demo delivery ledger.
 
 ## Features
 
@@ -186,6 +186,7 @@ AI assistance was used for architecture review, code review, implementation sugg
 
 ## Current implementation boundaries
 
+- **External cricket data:** `GET /api/cricket/live` fetches and caches SportScore live scores server-side; the homepage displays these separately from the simulator. The free feed does not guarantee full delivery history or uptime. Keep the visible “Powered by SportScore” attribution on pages using this data.
 - **Database runtime:** the live server uses synchronous SQLite. PostgreSQL schema migration, SQLite export and a checksum-verified SQLite-to-PostgreSQL import utility are available as migration groundwork only; the application does not yet use PostgreSQL at runtime. The importer requires an already migrated, empty PostgreSQL database and refuses a non-empty target. Review [PostgreSQL migration status](docs/POSTGRESQL_MIGRATION_STATUS.md) before attempting a migration.
 - **Multi-instance deployment:** Redis handles event fan-out and selected distributed coordination, but shared PostgreSQL runtime persistence is not implemented. Run one application instance with SQLite.
 - **Fantasy teams:** XI selection is a client-side builder, not a persisted server-side fantasy contest.

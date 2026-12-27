@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { ExternalLiveScores } from './ExternalLiveScores.jsx';
 import { CalendarDays, Heart, Radio, Search, Trophy } from 'lucide-react';
 
 const FILTERS = [
@@ -179,6 +180,8 @@ export function CricketHome({ matches = [], onOpenMatch }) {
           </div>
         </div>
       </section>
+
+      <ExternalLiveScores />
 
       <section className="mt-7">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
