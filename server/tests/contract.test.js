@@ -496,6 +496,37 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
   assert.equal(sim.status, 201);
   assert.equal(sim.data.ball.seq, 1);
   assert.equal(sim.data.ball.totalRuns, 4);
+
+  // Manual scorer can choose active batting/bowling players on another match.
+  const manual = await req('/api/matches/rcb-mi/simulate', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      runs: 2,
+      batter: 'Virat Kohli',
+      nonStriker: 'Phil Salt',
+      bowler: 'Jasprit Bumrah',
+    },
+  });
+  assert.equal(manual.status, 201);
+  assert.equal(manual.data.ball.batter, 'Virat Kohli');
+  assert.equal(manual.data.ball.nonStriker, 'Phil Salt');
+  assert.equal(manual.data.ball.bowler, 'Jasprit Bumrah');
+  assert.equal(manual.data.ball.totalRuns, 2);
+
+  const invalidPlayer = await req('/api/matches/rcb-mi/simulate', {
+    method: 'POST',
+    token: adminToken,
+    body: { runs: 1, batter: 'Not In The XI' },
+  });
+  assert.equal(invalidPlayer.status, 400);
+
+  const invalidRuns = await req('/api/matches/rcb-mi/simulate', {
+    method: 'POST',
+    token: adminToken,
+    body: { runs: 7 },
+  });
+  assert.equal(invalidRuns.status, 400);
 });
 
 test('contract: predictions locking, no double prediction, scoring & leaderboard', async () => {
