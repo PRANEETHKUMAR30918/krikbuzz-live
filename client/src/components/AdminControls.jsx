@@ -9,7 +9,7 @@ function activeBatters(match) {
   return scorecard?.currentBatters || [];
 }
 
-export function AdminControls({ match, onSimulate }) {
+export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery }) {
   const [busy, setBusy] = useState(false);
   const battingPlayers = match.battingTeam?.players || [];
   const bowlingPlayers = match.bowlingTeam?.players || [];
@@ -29,6 +29,14 @@ export function AdminControls({ match, onSimulate }) {
   const [isWicket, setIsWicket] = useState(false);
   const [wicketType, setWicketType] = useState('caught');
   const [dismissedBatter, setDismissedBatter] = useState(defaultStriker);
+  const [correctionRuns, setCorrectionRuns] = useState('0');
+  const [correctionExtra, setCorrectionExtra] = useState('');
+  const [correctionReason, setCorrectionReason] = useState('');
+  const [correctionWicket, setCorrectionWicket] = useState(false);
+  const [correctionWicketType, setCorrectionWicketType] = useState('caught');
+  const [correctionDismissed, setCorrectionDismissed] = useState('');
+  const [correctionError, setCorrectionError] = useState('');
+  const latestDelivery = useMemo(() => [...balls].sort((a, b) => Number(b.seq) - Number(a.seq))[0] || null, [balls]);
 
   useEffect(() => {
     setBatter(defaultStriker);
@@ -62,6 +70,28 @@ export function AdminControls({ match, onSimulate }) {
     setRuns('0');
     setExtraType('');
     setIsWicket(false);
+  }
+
+  async function submitCorrection(event) {
+    event.preventDefault();
+    if (!latestDelivery || busy || !onCorrectDelivery) return;
+    setBusy(true);
+    setCorrectionError('');
+    try {
+      await onCorrectDelivery(latestDelivery.id, {
+        runs: Number(correctionRuns),
+        extraType: correctionExtra || undefined,
+        isWicket: correctionWicket,
+        wicketType: correctionWicket ? correctionWicketType : undefined,
+        dismissedBatter: correctionWicket ? (correctionDismissed || latestDelivery.batter) : undefined,
+        reason: correctionReason,
+      });
+      setCorrectionReason('');
+    } catch (error) {
+      setCorrectionError(error.message || 'Unable to correct this delivery');
+    } finally {
+      setBusy(false);
+    }
   }
 
   const activePlayers = [batter, nonStriker].filter(Boolean);
@@ -165,6 +195,48 @@ export function AdminControls({ match, onSimulate }) {
         <button type="button" disabled={busy} onClick={() => trigger({ action: 'ball' })} className={buttonClass}>
           <Zap className="mr-1 inline h-3 w-3 text-emerald-400" />Random
         </button>
+      </div>
+      <div className="border-t border-amber-500/20 pt-3 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-wide text-amber-300">Correct latest delivery</span>
+          <span className="text-[10px] text-slate-500">{latestDelivery ? `#${latestDelivery.seq} · ${latestDelivery.over}.${latestDelivery.ballInOver}` : 'No delivery yet'}</span>
+        </div>
+        <form onSubmit={submitCorrection} className="space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1 text-[10px] font-semibold text-slate-400">
+              Runs
+              <select className={controlClass} value={correctionRuns} onChange={(event) => setCorrectionRuns(event.target.value)} disabled={correctionWicket}>
+                {[0, 1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1 text-[10px] font-semibold text-slate-400">
+              Extras
+              <select className={controlClass} value={correctionExtra} disabled={correctionWicket} onChange={(event) => setCorrectionExtra(event.target.value)}>
+                <option value="">No extra</option><option value="wide">Wide</option><option value="noball">No-ball</option><option value="bye">Bye</option><option value="legbye">Leg-bye</option>
+              </select>
+            </label>
+          </div>
+          <label className="flex items-center gap-2 text-xs text-slate-300">
+            <input type="checkbox" checked={correctionWicket} onChange={(event) => { setCorrectionWicket(event.target.checked); if (event.target.checked) { setCorrectionRuns('0'); setCorrectionExtra(''); } }} />
+            Correct this delivery to a wicket
+          </label>
+          {correctionWicket && (
+            <div className="grid grid-cols-2 gap-2">
+              <select className={controlClass} value={correctionWicketType} onChange={(event) => setCorrectionWicketType(event.target.value)}>
+                {['bowled', 'caught', 'lbw', 'stumped', 'run out'].map((type) => <option key={type} value={type}>{type}</option>)}
+              </select>
+              <select className={controlClass} value={correctionDismissed || latestDelivery?.batter || ''} onChange={(event) => setCorrectionDismissed(event.target.value)}>
+                {[latestDelivery?.batter, latestDelivery?.nonStriker].filter(Boolean).map((player) => <option key={player} value={player}>{player}</option>)}
+              </select>
+            </div>
+          )}
+          <input className={controlClass} value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} minLength={5} maxLength={300} placeholder="Reason for correction (5–300 characters)" required />
+          {correctionError && <p role="alert" className="text-xs text-rose-300">{correctionError}</p>}
+          <button type="submit" disabled={busy || !latestDelivery || correctionReason.trim().length < 5 || (correctionExtra && correctionExtra !== 'noball' && Number(correctionRuns) === 0) || (correctionWicket && correctionDismissed === latestDelivery?.nonStriker && correctionWicketType !== 'run out')} className={buttonClass}>
+            {busy ? 'Saving correction…' : 'Save correction with audit trail'}
+          </button>
+        </form>
+        <p className="text-[10px] leading-relaxed text-slate-500">Only the latest delivery in the active cycle can be corrected. Settled prediction overs and completed innings are protected. Original values and the correction reason remain in the admin audit history.</p>
       </div>
     </section>
   );
