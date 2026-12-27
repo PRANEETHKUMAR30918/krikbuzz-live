@@ -867,7 +867,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     if (body.isWicket && body.extraType) {
       return res.status(400).json({ error: 'This scorer workflow does not combine wickets with extras' });
     }
-    if (body.extraType && body.runs !== undefined && body.runs < 1) {
+    if (body.extraType && body.extraType !== 'noball' && body.runs !== undefined && body.runs < 1) {
       return res.status(400).json({ error: 'Extra deliveries must carry at least one run' });
     }
 
