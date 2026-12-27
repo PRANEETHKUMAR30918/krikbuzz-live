@@ -164,6 +164,7 @@ export function AuthModal({ open, onClose, onLogin, onSignup }) {
               Email
             </label>
             <input
+              id="auth-email"
               type="email"
               required
               value={email}
@@ -178,6 +179,7 @@ export function AuthModal({ open, onClose, onLogin, onSignup }) {
               Password
             </label>
             <input
+              id="auth-password"
               type="password"
               required
               minLength={6}
