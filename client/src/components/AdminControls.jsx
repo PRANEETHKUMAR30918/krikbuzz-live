@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pause, Play, Shield, Zap } from 'lucide-react';
+import { CorrectionHistoryPanel } from './CorrectionHistoryPanel.jsx';
 
 const controlClass = 'w-full rounded-lg border border-slate-700 bg-pitch-950 px-2.5 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none';
 const buttonClass = 'rounded-lg border border-slate-700 bg-pitch-950 px-2.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-50';
@@ -36,6 +37,7 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
   const [correctionWicketType, setCorrectionWicketType] = useState('caught');
   const [correctionDismissed, setCorrectionDismissed] = useState('');
   const [correctionError, setCorrectionError] = useState('');
+  const [historyRefresh, setHistoryRefresh] = useState(0);
   const latestDelivery = useMemo(() => [...balls].sort((a, b) => Number(b.seq) - Number(a.seq))[0] || null, [balls]);
 
   useEffect(() => {
@@ -87,6 +89,7 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
         reason: correctionReason,
       });
       setCorrectionReason('');
+      setHistoryRefresh((value) => value + 1);
     } catch (error) {
       setCorrectionError(error.message || 'Unable to correct this delivery');
     } finally {
@@ -238,6 +241,7 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
         </form>
         <p className="text-[10px] leading-relaxed text-slate-500">Only the latest delivery in the active cycle can be corrected. Settled prediction overs and completed innings are protected. Original values and the correction reason remain in the admin audit history.</p>
       </div>
+      <CorrectionHistoryPanel matchId={match.id} cycle={match.cycle} refreshToken={historyRefresh} />
     </section>
   );
 }
