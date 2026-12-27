@@ -118,6 +118,8 @@ export const api = {
       body: payload,
     }),
   getPoll: (id) => request(`/api/matches/${encodeURIComponent(id)}/poll`),
+  getPolls: (id) => request(`/api/matches/${encodeURIComponent(id)}/polls`),
+  votePollById: (pollId, optionIndex) => request(`/api/polls/${encodeURIComponent(pollId)}/vote`, { method: 'POST', body: { optionIndex } }),
   votePoll: (id, optionIndex) => request(`/api/matches/${encodeURIComponent(id)}/poll/vote`, { method: 'POST', body: { optionIndex } }),
   getChat: (id) => request(`/api/matches/${encodeURIComponent(id)}/chat`),
   sendChat: (id, text) =>

@@ -392,23 +392,19 @@ export function createDatabase(config) {
 
   seed();
 
-  // Seed one simple, match-specific fan poll without requiring manual setup.
+  // Seed match winner, player-of-match and top-run-scorer fan challenges.
   for (const match of db.prepare('SELECT id, cycle, team_a_json, team_b_json FROM matches').all()) {
-    const exists = db.prepare("SELECT id FROM fan_polls WHERE match_id = ? AND cycle = ? AND status = 'active'").get(match.id, match.cycle);
-    if (!exists) {
-      const teamA = JSON.parse(match.team_a_json);
-      const teamB = JSON.parse(match.team_b_json);
-      db.prepare(
-        'INSERT INTO fan_polls (id, match_id, cycle, question, options_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-      ).run(
-        `poll-${match.id}-${match.cycle}`,
-        match.id,
-        match.cycle,
-        'Who will win this match?',
-        JSON.stringify([teamA.shortName, teamB.shortName]),
-        'active',
-        new Date().toISOString()
-      );
+    const teamA = JSON.parse(match.team_a_json);
+    const teamB = JSON.parse(match.team_b_json);
+    const players = [...new Set([...(teamA.players || []), ...(teamB.players || [])])];
+    const challenges = [
+      [`poll-${match.id}-${match.cycle}`, 'Who will win this match?', [teamA.shortName, teamB.shortName]],
+      [`poll-${match.id}-${match.cycle}-potm`, 'Who will be Player of the Match?', players],
+      [`poll-${match.id}-${match.cycle}-top-scorer`, 'Who will score the most runs?', players],
+    ];
+    for (const [id, question, options] of challenges) {
+      db.prepare('INSERT OR IGNORE INTO fan_polls (id, match_id, cycle, question, options_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(id, match.id, match.cycle, question, JSON.stringify(options), 'active', new Date().toISOString());
     }
   }
 
@@ -517,13 +513,16 @@ export function createDatabase(config) {
       if (row) {
         const teamA = JSON.parse(row.team_a_json);
         const teamB = JSON.parse(row.team_b_json);
-        db.prepare(
-          'INSERT INTO fan_polls (id, match_id, cycle, question, options_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-        ).run(
-          `poll-${row.id}-${row.cycle}`, row.id, row.cycle,
-          'Who will win this match?', JSON.stringify([teamA.shortName, teamB.shortName]),
-          'active', now
-        );
+        const players = [...new Set([...(teamA.players || []), ...(teamB.players || [])])];
+        const challenges = [
+          [`poll-${row.id}-${row.cycle}`, 'Who will win this match?', [teamA.shortName, teamB.shortName]],
+          [`poll-${row.id}-${row.cycle}-potm`, 'Who will be Player of the Match?', players],
+          [`poll-${row.id}-${row.cycle}-top-scorer`, 'Who will score the most runs?', players],
+        ];
+        for (const [pollId, question, options] of challenges) {
+          db.prepare('INSERT INTO fan_polls (id, match_id, cycle, question, options_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+            .run(pollId, row.id, row.cycle, question, JSON.stringify(options), 'active', now);
+        }
       }
       return this.getMatch(id);
     },
@@ -1021,57 +1020,42 @@ export function createDatabase(config) {
       });
     },
 
-    // Fan polls
-    getActivePoll(matchId, userId = null) {
-      const row = db.prepare(
-        "SELECT * FROM fan_polls WHERE match_id = ? AND cycle = (SELECT cycle FROM matches WHERE id = ?) AND status = 'active' ORDER BY created_at DESC LIMIT 1"
-      ).get(matchId, matchId);
+    // Fan prediction challenges (winner, player of match, top run-scorer).
+    getPollById(pollId, userId = null) {
+      const row = db.prepare('SELECT * FROM fan_polls WHERE id = ?').get(pollId);
       if (!row) return null;
       const options = JSON.parse(row.options_json);
-      const counts = db.prepare(
-        'SELECT option_index, COUNT(*) AS votes FROM fan_poll_votes WHERE poll_id = ? GROUP BY option_index'
-      ).all(row.id);
-      const totals = options.map((label, index) => ({
-        label,
-        votes: Number(counts.find((entry) => entry.option_index === index)?.votes || 0),
-      }));
+      const counts = db.prepare('SELECT option_index, COUNT(*) AS votes FROM fan_poll_votes WHERE poll_id = ? GROUP BY option_index').all(row.id);
+      const totals = options.map((label, index) => ({ label, votes: Number(counts.find((entry) => entry.option_index === index)?.votes || 0) }));
       const totalVotes = totals.reduce((sum, option) => sum + option.votes, 0);
-      const myVote = userId
-        ? db.prepare('SELECT option_index FROM fan_poll_votes WHERE poll_id = ? AND user_id = ?').get(row.id, userId)
-        : null;
+      const myVote = userId ? db.prepare('SELECT option_index FROM fan_poll_votes WHERE poll_id = ? AND user_id = ?').get(row.id, userId) : null;
       return {
-        id: row.id,
-        matchId: row.match_id,
-        cycle: row.cycle,
-        question: row.question,
-        options: totals.map((option) => ({
-          ...option,
-          percentage: totalVotes ? Math.round((option.votes / totalVotes) * 100) : 0,
-        })),
-        totalVotes,
-        myVote: myVote ? Number(myVote.option_index) : null,
-        status: row.status,
-        createdAt: row.created_at,
+        id: row.id, matchId: row.match_id, cycle: row.cycle, question: row.question,
+        options: totals.map((option) => ({ ...option, percentage: totalVotes ? Math.round(option.votes * 100 / totalVotes) : 0 })),
+        totalVotes, myVote: myVote ? Number(myVote.option_index) : null,
+        status: row.status, createdAt: row.created_at,
       };
+    },
+
+    getActivePolls(matchId, userId = null) {
+      const rows = db.prepare("SELECT id FROM fan_polls WHERE match_id = ? AND cycle = (SELECT cycle FROM matches WHERE id = ?) AND status = 'active' ORDER BY created_at ASC, id ASC").all(matchId, matchId);
+      return rows.map((row) => this.getPollById(row.id, userId));
+    },
+
+    getActivePoll(matchId, userId = null) {
+      return this.getActivePolls(matchId, userId)[0] || null;
     },
 
     castPollVote({ pollId, userId, optionIndex }) {
       const poll = db.prepare("SELECT * FROM fan_polls WHERE id = ? AND status = 'active'").get(pollId);
-      if (!poll) {
-        const error = new Error('Poll is not active');
-        error.code = 'POLL_CLOSED';
-        throw error;
-      }
+      if (!poll) { const error = new Error('Poll is not active'); error.code = 'POLL_CLOSED'; throw error; }
       const options = JSON.parse(poll.options_json);
       if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= options.length) {
-        const error = new Error('Invalid poll option');
-        error.code = 'INVALID_OPTION';
-        throw error;
+        const error = new Error('Invalid poll option'); error.code = 'INVALID_OPTION'; throw error;
       }
-      db.prepare(
-        'INSERT INTO fan_poll_votes (id, poll_id, user_id, option_index, created_at) VALUES (?, ?, ?, ?, ?)'
-      ).run(`vote-${crypto.randomUUID()}`, pollId, userId, optionIndex, new Date().toISOString());
-      return this.getActivePoll(poll.match_id, userId);
+      db.prepare('INSERT INTO fan_poll_votes (id, poll_id, user_id, option_index, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run(`vote-${crypto.randomUUID()}`, pollId, userId, optionIndex, new Date().toISOString());
+      return this.getPollById(pollId, userId);
     },
 
     // Chat

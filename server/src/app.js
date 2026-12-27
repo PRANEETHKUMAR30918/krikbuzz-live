@@ -769,6 +769,29 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     return res.json({ poll: db.getActivePoll(match.id, req.user?.id || null) });
   });
 
+  app.get('/api/matches/:id/polls', optionalAuth, (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    return res.json({ polls: db.getActivePolls(match.id, req.user?.id || null) });
+  });
+
+  app.post('/api/polls/:pollId/vote', requireAuth, async (req, res) => {
+    const { optionIndex } = req.body || {};
+    if (!Number.isInteger(optionIndex)) return res.status(400).json({ error: 'optionIndex must be an integer' });
+    const poll = db.getPollById(req.params.pollId, req.user.id);
+    if (!poll || poll.status !== 'active') return res.status(404).json({ error: 'Active prediction challenge not found' });
+    try {
+      const updated = db.castPollVote({ pollId: poll.id, userId: req.user.id, optionIndex });
+      await wsHub.broadcast({ type: 'poll_update', matchId: poll.matchId, poll: updated });
+      return res.status(201).json({ poll: updated });
+    } catch (err) {
+      if (err.code === 'INVALID_OPTION') return res.status(400).json({ error: err.message });
+      if (err.code === 'POLL_CLOSED') return res.status(409).json({ error: err.message });
+      if (String(err.message).includes('UNIQUE constraint')) return res.status(409).json({ error: 'You have already submitted this prediction' });
+      throw err;
+    }
+  });
+
   app.post('/api/matches/:id/poll/vote', requireAuth, async (req, res) => {
     const match = db.getMatch(req.params.id);
     if (!match) return res.status(404).json({ error: 'Match not found' });

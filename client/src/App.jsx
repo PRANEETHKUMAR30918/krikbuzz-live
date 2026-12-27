@@ -58,7 +58,7 @@ export default function App() {
   const [inningsSummaries, setInningsSummaries] = useState([]);
   const [intelligence, setIntelligence] = useState(null);
   const [analytics, setAnalytics] = useState(null);
-  const [poll, setPoll] = useState(null);
+  const [polls, setPolls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isOfflineCached, setIsOfflineCached] = useState(false);
@@ -204,9 +204,9 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    api.getPoll(selectedMatchId)
-      .then((result) => { if (!cancelled) setPoll(result.poll || null); })
-      .catch(() => { if (!cancelled) setPoll(null); });
+    api.getPolls(selectedMatchId)
+      .then((result) => { if (!cancelled) setPolls(result.polls || []); })
+      .catch(() => { if (!cancelled) setPolls([]); });
     return () => { cancelled = true; };
   }, [selectedMatchId, user?.id, match?.cycle]);
 
@@ -309,7 +309,7 @@ export default function App() {
       });
     },
     onPoll: (updatedPoll) => {
-      if (updatedPoll) setPoll(updatedPoll);
+      if (updatedPoll) setPolls((current) => current.map((item) => item.id === updatedPoll.id ? updatedPoll : item));
     },
     onLeaderboard: (lb) => {
       if (Array.isArray(lb)) {
@@ -380,9 +380,9 @@ export default function App() {
     setLeaderboard(lb.leaderboard || []);
   }
 
-  async function handleVotePoll(optionIndex) {
-    const result = await api.votePoll(selectedMatchId, optionIndex);
-    setPoll(result.poll);
+  async function handleVotePoll(pollId, optionIndex) {
+    const result = await api.votePollById(pollId, optionIndex);
+    setPolls((current) => current.map((item) => item.id === result.poll.id ? result.poll : item));
   }
 
   async function handleSendChat(text) {
@@ -548,7 +548,7 @@ export default function App() {
               <MatchAnalytics balls={balls} match={match} analytics={analytics} />
               <PlayerComparison match={match} />
               <FanPollPanel
-                poll={poll}
+                polls={polls}
                 user={user}
                 onVote={handleVotePoll}
                 onOpenAuth={() => setAuthModalOpen(true)}
