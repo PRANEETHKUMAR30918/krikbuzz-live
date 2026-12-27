@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { getLineupState, createSimulator } from '../src/simulator.js';
 import jwt from 'jsonwebtoken';
 import assert from 'node:assert/strict';
 import {
@@ -41,6 +42,39 @@ test('ball badges retain extras and runs when a wicket falls on an extra deliver
   assert.equal(formatBallBadge({ isWicket: true, extraType: 'wide', totalRuns: 2 }), '2Wd+W');
   assert.equal(formatBallBadge({ isWicket: true, extraType: 'bye', totalRuns: 1 }), '1B+W');
   assert.equal(formatBallBadge({ isWicket: true, extraType: null, totalRuns: 0 }), 'W');
+});
+
+test('manual simulator refuses to silently reset a completed match cycle', async () => {
+  const match = {
+    id: 'finished', cycle: 1, maxOvers: 1, status: 'completed',
+    teamA: { name: 'A', shortName: 'A', players: ['A1', 'A2'] },
+    teamB: { name: 'B', shortName: 'B', players: ['B1', 'B2'] },
+  };
+  const balls = [];
+  for (const innings of [1, 2]) {
+    for (let i = 0; i < 10; i++) {
+      balls.push({
+        id: `i${innings}-${i}`, seq: balls.length + 1, innings,
+        over: 1, ballInOver: i + 1, isLegal: true, extraType: null,
+        batterRuns: 0, extras: 0, totalRuns: 0, isWicket: true,
+        wicketType: 'bowled', dismissedBatter: `${innings}-out-${i}`,
+        batter: `${innings}-out-${i}`, nonStriker: `${innings}-ns`, bowler: 'Bowler',
+      });
+    }
+  }
+  const db = {
+    getMatch: () => match,
+    getCycleBalls: () => balls,
+    startNewMatchCycle: () => { throw new Error('must not start a cycle implicitly'); },
+  };
+  const simulator = createSimulator({
+    db, wsHub: { broadcast: async () => {} }, aiService: {},
+    config: {}, pushService: {}, pubsub: {},
+  });
+  await assert.rejects(
+    simulator.bowlOneBall('finished'),
+    (error) => error.message === 'MATCH_CYCLE_COMPLETE'
+  );
 });
 
 test('strike rotation accounts for completed runs, wides and over changes', () => {
