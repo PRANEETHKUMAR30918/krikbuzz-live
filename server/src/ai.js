@@ -444,7 +444,7 @@ export function buildInningsSummaryLocal(teamName, scorecard, maxOvers) {
 export function validateCommentaryCandidate(candidate, ball, scorecard) {
   const text = String(candidate || '').replace(/\s+/g, ' ').trim();
   if (!text || text.length > 240 || text.split(/\s+/).length > 24) return { valid: false, reason: 'length' };
-  const allowed = new Set(extractNumbers(JSON.stringify({ over: ball.over, ballInOver: ball.ballInOver, batterRuns: ball.batterRuns, extras: ball.extras, totalRuns: ball.totalRuns, score: scorecard.runs, wickets: scorecard.wickets, legalBalls: scorecard.legalBalls })));
+  const allowed = new Set(extractNumbers(JSON.stringify({ over: ball.over, ballInOver: ball.ballInOver, batterRuns: ball.batterRuns, extras: ball.extras, totalRuns: ball.totalRuns })));
   const unsupported = extractNumbers(text).filter((n) => !allowed.has(n));
   if (unsupported.length) return { valid: false, reason: 'unsupported-number', unsupported };
   const involved = [ball.batter, ball.bowler, ball.dismissedBatter].filter(Boolean).map((v) => v.toLowerCase());
@@ -595,8 +595,6 @@ export function createAIService(config) {
       isWicket: ball.isWicket,
       wicketType: ball.wicketType,
       dismissedBatter: ball.dismissedBatter,
-      score: `${scorecard.runs}/${scorecard.wickets}`,
-      overs: formatOvers(scorecard.legalBalls),
     };
 
     try {
