@@ -24,6 +24,8 @@ import { buildMatchScoreAudit } from './scoreAudit.js';
 
 export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pushService, cricketLiveService = null, winProbabilityCalibration = null }) {
   const app = express();
+  // Render terminates TLS at its edge proxy; use the forwarded client IP for auth throttling.
+  app.set('trust proxy', 1);
   const { optionalAuth, requireAuth, requireRole } = createAuthMiddleware({
     db,
     config,
@@ -258,6 +260,22 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     }
 
     const user = sanitizeUser(userRow);
+    const token = signToken(user, config);
+    return res.json({ token, user });
+  });
+
+  app.post('/api/auth/demo-login', async (req, res) => {
+    if (!config.demoLoginEnabled) {
+      return res.status(404).json({ error: 'Demo fan login is disabled' });
+    }
+    const rateLimitResponse = await enforceAuthRateLimit(req, res);
+    if (rateLimitResponse) return rateLimitResponse;
+
+    const demoFan = db.getUserByEmail(config.fanEmail);
+    if (!demoFan || demoFan.role !== 'fan') {
+      return res.status(503).json({ error: 'Demo fan account is not available' });
+    }
+    const user = sanitizeUser(demoFan);
     const token = signToken(user, config);
     return res.json({ token, user });
   });
