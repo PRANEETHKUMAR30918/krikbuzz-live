@@ -29,6 +29,9 @@ export function FantasyTeamBuilder({ match, analytics, user, onOpenAuth }) {
     let active = true;
     setSaved(false);
     setSaveError('');
+    setSelected([]);
+    setCaptain('');
+    setViceCaptain('');
     if (!match?.id || !user) return () => { active = false; };
     api.getFantasyTeam(match.id).then(({ team }) => {
       if (!active || !team) return;
@@ -119,7 +122,7 @@ export function FantasyTeamBuilder({ match, analytics, user, onOpenAuth }) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
         <div><p className="text-[10px] text-slate-400">Current XI points</p><p className="font-mono text-xl font-black text-emerald-300">{totalPoints.toFixed(1)}</p></div>
-        <button type="button" disabled={selected.length !== MAX_XI || !captain || !viceCaptain} onClick={saveTeam} className="min-h-11 rounded-lg bg-emerald-500 px-4 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">{saving ? 'Saving…' : saved ? 'Update saved XI' : 'Save XI'}</button>
+        <button type="button" disabled={saving || selected.length !== MAX_XI || !captain || !viceCaptain} onClick={saveTeam} className="min-h-11 rounded-lg bg-emerald-500 px-4 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">{saving ? 'Saving…' : saved ? 'Update saved XI' : 'Save XI'}</button>
       </div>
       {saved && <p role="status" className="text-[11px] text-emerald-300">Your XI is saved to your account for this match cycle.</p>}
       {saveError && <p role="alert" className="text-[11px] text-rose-400">{saveError}</p>}
