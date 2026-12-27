@@ -865,9 +865,9 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     const extraTypes = [null, 'wide', 'noball', 'bye', 'legbye'];
     if (body.extraType !== undefined && !extraTypes.includes(body.extraType)) return res.status(400).json({ error: 'extraType must be wide, noball, bye, or legbye' });
     if (typeof body.isWicket !== 'boolean') return res.status(400).json({ error: 'isWicket must be a boolean' });
-    const wicketTypes = ['bowled', 'caught', 'lbw', 'stumped', 'run out'];
+    const wicketTypes = ['bowled', 'caught', 'lbw', 'stumped', 'run out', 'hit wicket'];
     if (body.isWicket && !wicketTypes.includes(body.wicketType)) return res.status(400).json({ error: 'A supported wicketType is required for a wicket' });
-    if (body.isWicket && body.extraType && !(body.wicketType === 'run out' || (body.extraType === 'wide' && body.wicketType === 'stumped'))) return res.status(400).json({ error: 'Only run outs are allowed on no-balls, byes and leg-byes; wides also allow stumpings' });
+    if (body.isWicket && body.extraType && !(body.wicketType === 'run out' || (body.extraType === 'wide' && ['stumped', 'hit wicket'].includes(body.wicketType)))) return res.status(400).json({ error: 'Only run outs are allowed on no-balls, byes and leg-byes; wides also allow stumpings and hit-wicket dismissals' });
     if (body.isWicket && !body.extraType && body.runs !== 0) return res.status(400).json({ error: 'Wicket corrections without extras must have zero runs' });
     if (body.extraType && body.extraType !== 'noball' && body.runs < 1) return res.status(400).json({ error: 'Wide, bye, and leg-bye deliveries must carry at least one run' });
     const deliveries = db.getCycleBalls(match.id, match.cycle);
@@ -940,7 +940,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     if (body.isWicket !== undefined && typeof body.isWicket !== 'boolean') {
       return res.status(400).json({ error: 'isWicket must be a boolean' });
     }
-    if (body.isWicket && body.extraType && !(body.wicketType === 'run out' || (body.extraType === 'wide' && body.wicketType === 'stumped'))) {
+    if (body.isWicket && body.extraType && !(body.wicketType === 'run out' || (body.extraType === 'wide' && ['stumped', 'hit wicket'].includes(body.wicketType)))) {
       return res.status(400).json({ error: 'Only run outs are allowed on no-balls, byes and leg-byes; wides also allow stumpings' });
     }
     if (body.extraType && body.extraType !== 'noball' && body.runs !== undefined && body.runs < 1) {
