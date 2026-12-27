@@ -22,32 +22,29 @@ test('two application instances share persisted state and fan out each delivery 
     second = await startServer(config);
 
     const messages = [];
+    let resolveSnapshot;
+    let rejectSnapshot;
+    const snapshotReceived = new Promise((resolve, reject) => {
+      resolveSnapshot = resolve;
+      rejectSnapshot = reject;
+    });
     socket = new WebSocket(`${second.wsUrl}?matchId=demo&since=0`);
+    socket.on('message', (raw) => {
+      try {
+        const event = JSON.parse(raw.toString());
+        if (event.type === 'ball') messages.push(event);
+        if (event.type === 'snapshot') resolveSnapshot();
+      } catch { /* ignore malformed test frames */ }
+    });
     await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => reject(new Error('WebSocket connection timed out')), 5000);
       socket.once('open', () => { clearTimeout(timeout); resolve(); });
       socket.once('error', (error) => { clearTimeout(timeout); reject(error); });
     });
-    socket.on('message', (raw) => {
-      try {
-        const event = JSON.parse(raw.toString());
-        if (event.type === 'ball') messages.push(event);
-      } catch { /* ignore malformed test frames */ }
-    });
-
-    await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Initial WebSocket snapshot timed out')), 5000);
-      const onMessage = (raw) => {
-        try {
-          if (JSON.parse(raw.toString()).type === 'snapshot') {
-            clearTimeout(timeout);
-            socket.off('message', onMessage);
-            resolve();
-          }
-        } catch { /* ignore */ }
-      };
-      socket.on('message', onMessage);
-    });
+    await Promise.race([
+      snapshotReceived,
+      new Promise((_, reject) => setTimeout(() => rejectSnapshot(new Error('Initial WebSocket snapshot timed out')), 5000)),
+    ]);
 
     await first.simulator.bowlOneBall('demo', { runs: 1, bowler: 'Pat Cummins' });
     await first.simulator.bowlOneBall('demo', { runs: 2, bowler: 'Pat Cummins' });
