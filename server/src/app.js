@@ -933,7 +933,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     if (body.extraType !== undefined && !extraTypes.includes(body.extraType)) {
       return res.status(400).json({ error: 'extraType must be wide, noball, bye, or legbye' });
     }
-    const wicketTypes = ['bowled', 'caught', 'lbw', 'stumped', 'run out'];
+    const wicketTypes = ['bowled', 'caught', 'lbw', 'stumped', 'run out', 'hit wicket'];
     if (body.wicketType !== undefined && !wicketTypes.includes(body.wicketType)) {
       return res.status(400).json({ error: 'wicketType is not supported' });
     }
