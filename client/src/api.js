@@ -94,6 +94,7 @@ export const api = {
   getIntelligence: (id) => request(`/api/matches/${encodeURIComponent(id)}/intelligence`),
   getMoments: (id) => request(`/api/matches/${encodeURIComponent(id)}/moments`),
   getAnalytics: (id) => request(`/api/matches/${encodeURIComponent(id)}/analytics`),
+  getPlayerStats: (name) => request(`/api/players/${encodeURIComponent(name)}/stats`),
   getSnapshots: (id) => request(`/api/matches/${encodeURIComponent(id)}/snapshots`),
   getMatchBootstrap: (id, recent = null) => request(`/api/matches/${encodeURIComponent(id)}/bootstrap${recent == null ? '' : `?recent=${encodeURIComponent(recent)}`}`),
   getBallsBefore: (id, before, limit = 120) => {

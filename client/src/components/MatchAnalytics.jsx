@@ -1,5 +1,39 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { api } from '../api.js';
 import { PlayerComparison } from './PlayerComparison.jsx';
+
+
+function PlayerCareerRow({ player }) {
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  async function loadCareer() {
+    if (profile || loading) return;
+    setLoading(true); setError('');
+    try {
+      const result = await api.getPlayerStats(player.name);
+      setProfile(result.profile);
+    } catch (err) {
+      setError(err.message || 'Career figures unavailable');
+    } finally { setLoading(false); }
+  }
+  return (
+    <>
+      <tr className="border-t border-slate-800 text-slate-200">
+        <th scope="row" className="py-2 font-semibold">{player.name}</th>
+        <td>{player.runs}</td><td>{player.ballsFaced}</td><td>{player.fours}</td><td>{player.sixes}</td><td>{player.strikeRate.toFixed(2)}</td>
+        <td><button type="button" className="rounded-md border border-slate-700 px-2 py-1 text-[10px] text-sky-300 hover:border-sky-500" onClick={loadCareer} aria-expanded={Boolean(profile)}>{loading ? 'Loading…' : profile ? 'Loaded' : 'View'}</button></td>
+      </tr>
+      {error && <tr><td colSpan="7" className="py-1 text-rose-300" role="alert">{error}</td></tr>}
+      {profile && <tr><td colSpan="7" className="bg-pitch-950 px-3 py-2 text-[10px] text-slate-300">
+        <div className="mb-1 font-bold text-sky-300">Recorded career totals · {profile.matches} match cycles</div>
+        <div>Batting: {profile.batting.runs} runs · {profile.batting.innings} innings · Avg {profile.batting.average ?? '—'} · SR {profile.batting.strikeRate} · {profile.batting.fours} fours · {profile.batting.sixes} sixes</div>
+        <div>Bowling: {profile.bowling.wickets} wickets · {profile.bowling.runsConceded} runs · Econ {profile.bowling.economy} · {profile.bowling.balls} legal balls</div>
+        <div className="mt-1 text-slate-500">Only deliveries stored in Krikbuzz are included; this is not an external or complete professional career record.</div>
+      </td></tr>}
+    </>
+  );
+}
 
 function ChartFrame({ title, description, children }) {
   return (
@@ -137,7 +171,16 @@ export function MatchAnalytics({ analytics, balls = [], match }) {
         </div>
       </ChartFrame>
       {data.playerProfiles?.length > 0 && (
-        <ChartFrame title="Player performance profiles" description="This-match figures calculated from the recorded delivery stream; not career statistics.">
+        <ChartFrame title="Player performance profiles" description="Current-match figures plus expandable career totals from every delivery recorded in this application.">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[480px] text-left text-xs">
+              <thead><tr className="text-[10px] uppercase tracking-wide text-slate-500"><th className="py-2">Batter</th><th>Runs</th><th>Balls</th><th>4s</th><th>6s</th><th>SR</th><th>Career</th></tr></thead>
+              <tbody>{data.playerProfiles.map((player) => <PlayerCareerRow key={player.name} player={player} />)}</tbody>
+            </table>
+          </div>
+        </ChartFrame>
+      )}
+      {data.bowlingAnalysis?.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[420px] text-left text-xs">
               <thead><tr className="text-[10px] uppercase tracking-wide text-slate-500"><th className="py-2">Batter</th><th>Runs</th><th>Balls</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>

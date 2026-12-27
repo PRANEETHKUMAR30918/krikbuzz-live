@@ -603,6 +603,14 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     return res.json({ matchId: match.id, cycle: match.cycle, moments });
   });
 
+  // Career profile derived from this application's recorded delivery history.
+  app.get('/api/players/:name/stats', (req, res) => {
+    const name = String(req.params.name || '').trim();
+    if (!name || name.length > 100) return res.status(400).json({ error: 'Player name must be between 1 and 100 characters' });
+    const stats = db.getPlayerCareerStats(name);
+    return res.json({ profile: stats });
+  });
+
   // Full-cycle analytics are aggregated server-side so charts are not limited
   // to the most recent 120 deliveries retained by the live client feed.
   app.get('/api/matches/:id/analytics', (req, res) => {

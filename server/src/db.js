@@ -671,6 +671,56 @@ export function createDatabase(config) {
         .map(mapBall);
     },
 
+    // Career figures are calculated from stored deliveries across all matches
+    // and cycles. Names are exact-match keys; no external player data is implied.
+    getPlayerCareerStats(playerName) {
+      const name = String(playerName || '').trim();
+      if (!name) return null;
+      const deliveries = db.prepare(
+        'SELECT * FROM balls WHERE batter = ? OR bowler = ? ORDER BY timestamp ASC, seq ASC'
+      ).all(name, name).map(mapBall);
+      if (!deliveries.length) return {
+        playerName: name, matches: 0,
+        batting: { innings: 0, runs: 0, ballsFaced: 0, fours: 0, sixes: 0, dismissals: 0, average: null, strikeRate: 0 },
+        bowling: { balls: 0, runsConceded: 0, wickets: 0, economy: 0, average: null, strikeRate: null, dotBalls: 0 },
+        source: 'stored-deliveries',
+      };
+      const matchKeys = new Set(deliveries.map((ball) => `${ball.matchId}:${ball.cycle}`));
+      const battingBalls = deliveries.filter((ball) => ball.batter === name);
+      const bowlingBalls = deliveries.filter((ball) => ball.bowler === name);
+      const dismissed = new Set(battingBalls.filter((ball) => ball.isWicket && ball.dismissedBatter === name)
+        .map((ball) => `${ball.matchId}:${ball.cycle}:${ball.innings}`));
+      const inningsKeys = new Set(battingBalls.map((ball) => `${ball.matchId}:${ball.cycle}:${ball.innings}`));
+      const runs = battingBalls.reduce((sum, ball) => sum + Number(ball.batterRuns || 0), 0);
+      const ballsFaced = battingBalls.filter((ball) => ball.extraType !== 'wide').length;
+      const fours = battingBalls.filter((ball) => Number(ball.batterRuns) === 4).length;
+      const sixes = battingBalls.filter((ball) => Number(ball.batterRuns) === 6).length;
+      const wickets = bowlingBalls.filter((ball) => ball.isWicket && !['run out', 'run-out', 'retired hurt', 'obstructing the field'].includes(String(ball.wicketType || '').toLowerCase())).length;
+      const conceded = bowlingBalls.reduce((sum, ball) => {
+        const bye = ['bye', 'legbye', 'leg-bye'].includes(String(ball.extraType || '').toLowerCase());
+        return sum + (bye ? Math.max(0, Number(ball.totalRuns || 0) - Number(ball.extras || 0)) : Number(ball.totalRuns || 0));
+      }, 0);
+      const legalBalls = bowlingBalls.filter((ball) => ball.isLegal).length;
+      const outs = dismissed.size;
+      return {
+        playerName: name,
+        matches: matchKeys.size,
+        batting: {
+          innings: inningsKeys.size, runs, ballsFaced, fours, sixes, dismissals: outs,
+          average: outs ? Number((runs / outs).toFixed(2)) : null,
+          strikeRate: ballsFaced ? Number((runs * 100 / ballsFaced).toFixed(2)) : 0,
+        },
+        bowling: {
+          balls: legalBalls, runsConceded: conceded, wickets,
+          economy: legalBalls ? Number((conceded * 6 / legalBalls).toFixed(2)) : 0,
+          average: wickets ? Number((conceded / wickets).toFixed(2)) : null,
+          strikeRate: wickets ? Number((legalBalls / wickets).toFixed(2)) : null,
+          dotBalls: bowlingBalls.filter((ball) => Number(ball.totalRuns || 0) === 0).length,
+        },
+        source: 'stored-deliveries',
+      };
+    },
+
     insertBall(ball) {
       const id = ball.id || `ball-${crypto.randomUUID()}`;
       const timestamp = ball.timestamp || new Date().toISOString();

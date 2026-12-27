@@ -110,3 +110,32 @@ test('player and bowling analysis is derived from deliveries without inventing l
   assert.equal(result.wagonWheel.available, false);
   assert.match(result.wagonWheel.reason, /coordinates/i);
 });
+
+test('career profile aggregates batting and bowling from stored delivery rows', async () => {
+  const batter = 'Career Batter';
+  const bowler = 'Career Bowler';
+  const rows = [
+    { match_id: 'm1', cycle: 1, seq: 1, innings: 1, over: 1, ball_in_over: 1, is_legal: 1, batter_runs: 4, extras: 0, total_runs: 4, is_wicket: 0, batter, non_striker: 'Partner', bowler, timestamp: '2026-01-01T00:00:00.000Z' },
+    { match_id: 'm1', cycle: 1, seq: 2, innings: 1, over: 1, ball_in_over: 2, is_legal: 1, batter_runs: 0, extras: 0, total_runs: 0, is_wicket: 1, wicket_type: 'bowled', dismissed_batter: batter, batter, non_striker: 'Partner', bowler, timestamp: '2026-01-01T00:00:01.000Z' },
+  ];
+  const { createDatabase } = await import('../src/db.js');
+  const { loadConfig } = await import('../src/config.js');
+  const db = createDatabase(loadConfig({ dbPath: ':memory:', simulatorEnabled: false }));
+  try {
+    const user = db.getUserByEmail('admin@krikbuzz.live');
+    assert.ok(user);
+    const match = db.getMatch('demo');
+    assert.ok(match);
+    for (const row of rows) {
+      db.raw.prepare(`INSERT INTO balls (id, match_id, cycle, seq, innings, over, ball_in_over, is_legal, batter_runs, extras, total_runs, is_wicket, wicket_type, dismissed_batter, batter, non_striker, bowler, commentary, ai_generated, timestamp)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, ?)`)
+        .run(`career-${row.seq}`, 'demo', row.cycle, row.seq, row.innings, row.over, row.ball_in_over, row.is_legal, row.batter_runs, row.extras, row.total_runs, row.is_wicket, row.wicket_type || null, row.dismissed_batter || null, row.batter, row.non_striker, row.bowler, row.timestamp);
+    }
+    const profile = db.getPlayerCareerStats(batter);
+    assert.equal(profile.matches, 1);
+    assert.equal(profile.batting.runs, 4);
+    assert.equal(profile.batting.dismissals, 1);
+    assert.equal(profile.batting.average, 4);
+    assert.equal(profile.bowling.wickets, 1);
+  } finally { db.close(); }
+});
