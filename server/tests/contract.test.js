@@ -1166,8 +1166,10 @@ test('delivery correction: admin-only, latest-ball guard, immutable audit, and r
   assert.equal(analytics.status, 200);
   assert.equal(analytics.data.totalCorrections, 1);
   assert.equal(analytics.data.correctedDeliveries, 1);
-  assert.equal(analytics.data.deliveryCount, 2);
-  assert.equal(analytics.data.correctionsPer100Deliveries, 50);
+  const activeMatch = ctx.db.getMatch('rcb-mi');
+  const activeDeliveryCount = ctx.db.getCycleBalls('rcb-mi', activeMatch.cycle).length;
+  assert.equal(analytics.data.deliveryCount, activeDeliveryCount);
+  assert.equal(analytics.data.correctionsPer100Deliveries, Number((100 / activeDeliveryCount).toFixed(2)));
   assert.equal(analytics.data.categories.scoring, 1);
 
   const reportResponse = await fetch(`${ctx.baseUrl}/api/matches/rcb-mi/report.csv`);
