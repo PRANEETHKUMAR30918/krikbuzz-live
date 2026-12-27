@@ -26,6 +26,7 @@ function DeliverySummary({ delivery }) {
 
 export function CorrectionHistoryPanel({ matchId, cycle, refreshToken = 0 }) {
   const [corrections, setCorrections] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -33,9 +34,11 @@ export function CorrectionHistoryPanel({ matchId, cycle, refreshToken = 0 }) {
     let active = true;
     setLoading(true);
     setError('');
-    api.getDeliveryCorrections(matchId, cycle)
-      .then((result) => {
-        if (active) setCorrections(Array.isArray(result.corrections) ? result.corrections : []);
+    Promise.all([api.getDeliveryCorrections(matchId, cycle), api.getCorrectionAnalytics(matchId)])
+      .then(([history, report]) => {
+        if (!active) return;
+        setCorrections(Array.isArray(history.corrections) ? history.corrections : []);
+        setAnalytics(report);
       })
       .catch((requestError) => {
         if (active) setError(requestError.message || 'Could not load correction history');
@@ -55,6 +58,33 @@ export function CorrectionHistoryPanel({ matchId, cycle, refreshToken = 0 }) {
         </div>
         <span className="rounded-full border border-slate-700 px-2 py-1 text-[10px] tabular-nums text-slate-300">{corrections.length} record{corrections.length === 1 ? '' : 's'}</span>
       </div>
+      {!loading && !error && analytics && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Correction analytics">
+          <div className="rounded-lg border border-slate-700 bg-pitch-950/70 p-2">
+            <p className="text-[10px] text-slate-500">Corrections</p>
+            <p className="mt-1 text-lg font-bold tabular-nums text-white">{analytics.totalCorrections}</p>
+          </div>
+          <div className="rounded-lg border border-slate-700 bg-pitch-950/70 p-2">
+            <p className="text-[10px] text-slate-500">Deliveries corrected</p>
+            <p className="mt-1 text-lg font-bold tabular-nums text-white">{analytics.correctedDeliveries}</p>
+          </div>
+          <div className="rounded-lg border border-slate-700 bg-pitch-950/70 p-2">
+            <p className="text-[10px] text-slate-500">Deliveries recorded</p>
+            <p className="mt-1 text-lg font-bold tabular-nums text-white">{analytics.deliveryCount}</p>
+          </div>
+          <div className="rounded-lg border border-slate-700 bg-pitch-950/70 p-2">
+            <p className="text-[10px] text-slate-500">Corrections / 100 balls</p>
+            <p className="mt-1 text-lg font-bold tabular-nums text-white">{analytics.correctionsPer100Deliveries}</p>
+          </div>
+        </div>
+      )}
+      {!loading && !error && analytics && (
+        <div className="flex flex-wrap gap-2 text-[10px] text-slate-400">
+          {Object.entries(analytics.categories || {}).map(([category, count]) => (
+            <span key={category} className="rounded-full border border-slate-700 px-2 py-1 capitalize">{category}: {count}</span>
+          ))}
+        </div>
+      )}
       {loading ? (
         <p className="text-xs text-slate-400" role="status">Loading correction history…</p>
       ) : error ? (
