@@ -17,7 +17,7 @@ function weightedPick(entries) {
   return entries[0][0];
 }
 
-function getLineupState(battingTeam, bowlingTeam, activeScorecard, inningsBalls) {
+export function getLineupState(battingTeam, bowlingTeam, activeScorecard, inningsBalls) {
   const batters = battingTeam.players;
   const bowlers = bowlingTeam.players;
 
