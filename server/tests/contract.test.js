@@ -635,7 +635,7 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
         bowler: 'Jasprit Bumrah',
       },
     });
-    assert.equal(scored.status, 201, `legal delivery ${legalBall + 1} should be accepted`);
+    assert.equal(scored.status, 201, `legal delivery ${legalBall + 1} should be accepted: ${JSON.stringify(scored.data)}`);
   }
 
   const overQuota = await req('/api/matches/rcb-mi/simulate', {
