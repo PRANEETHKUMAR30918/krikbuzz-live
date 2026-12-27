@@ -30,6 +30,10 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
   const [isWicket, setIsWicket] = useState(false);
   const [wicketType, setWicketType] = useState('caught');
   const [dismissedBatter, setDismissedBatter] = useState(defaultStriker);
+  const [shotAngle, setShotAngle] = useState('');
+  const [shotDistance, setShotDistance] = useState('');
+  const [pitchX, setPitchX] = useState('');
+  const [pitchY, setPitchY] = useState('');
   const [correctionRuns, setCorrectionRuns] = useState('0');
   const [correctionExtra, setCorrectionExtra] = useState('');
   const [correctionReason, setCorrectionReason] = useState('');
@@ -73,10 +77,15 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
       nonStriker,
       bowler,
       dismissedBatter: isWicket ? dismissedBatter : undefined,
+      shotAngle: shotAngle === '' ? undefined : Number(shotAngle),
+      shotDistance: shotDistance === '' ? undefined : Number(shotDistance),
+      pitchX: pitchX === '' ? undefined : Number(pitchX),
+      pitchY: pitchY === '' ? undefined : Number(pitchY),
     });
     setRuns('0');
     setExtraType('');
     setIsWicket(false);
+    setShotAngle(''); setShotDistance(''); setPitchX(''); setPitchY('');
   }
 
   async function submitCorrection(event) {
@@ -171,6 +180,16 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
           </label>
         </div>
 
+        <details className="rounded-lg border border-slate-800 bg-pitch-950/60 p-2.5">
+          <summary className="cursor-pointer text-xs font-semibold text-sky-300">Optional shot / pitch coordinates</summary>
+          <p className="mt-1 text-[10px] text-slate-500">Enter only if observed by the scorer. Blank fields are never inferred.</p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <label className="text-[10px] text-slate-400">Shot angle (0–359.9°)<input aria-label="Shot angle" type="number" min="0" max="359.9" step="0.1" value={shotAngle} onChange={(event) => setShotAngle(event.target.value)} className={controlClass} /></label>
+            <label className="text-[10px] text-slate-400">Shot distance (0–120 m)<input aria-label="Shot distance" type="number" min="0" max="120" step="0.1" value={shotDistance} onChange={(event) => setShotDistance(event.target.value)} className={controlClass} /></label>
+            <label className="text-[10px] text-slate-400">Pitch X (0–100)<input aria-label="Pitch X coordinate" type="number" min="0" max="100" step="0.1" value={pitchX} onChange={(event) => setPitchX(event.target.value)} className={controlClass} /></label>
+            <label className="text-[10px] text-slate-400">Pitch Y (0–100)<input aria-label="Pitch Y coordinate" type="number" min="0" max="100" step="0.1" value={pitchY} onChange={(event) => setPitchY(event.target.value)} className={controlClass} /></label>
+          </div>
+        </details>
         <div className="rounded-lg border border-slate-800 bg-pitch-950/60 p-2.5 space-y-2">
           <label className="flex items-center gap-2 text-xs font-semibold text-slate-200">
             <input type="checkbox" checked={isWicket} onChange={(event) => { setIsWicket(event.target.checked); if (event.target.checked) { if (extraType) setWicketType('run out'); else setRuns('0'); } }} />

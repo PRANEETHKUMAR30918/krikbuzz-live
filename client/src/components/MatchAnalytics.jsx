@@ -195,8 +195,31 @@ export function MatchAnalytics({ analytics, balls = [], match }) {
           <div className="space-y-2">{data.bowlingAnalysis.map((bowler) => <div key={bowler.name} className="grid grid-cols-[1fr_repeat(4,auto)] items-center gap-3 border-b border-slate-800 pb-2 text-xs"><strong className="text-slate-200">{bowler.name}</strong><span className="text-slate-300">{bowler.wickets} W</span><span className="text-slate-300">{bowler.runsConceded} R</span><span className="text-slate-300">{bowler.economy.toFixed(2)} Econ</span><span className="text-slate-400">{bowler.dotBallPercentage}% dots</span></div>)}</div>
         </ChartFrame>
       )}
-      <ChartFrame title="Wagon wheel and pitch map" description="Location visualisation is intentionally disabled until the scorer captures shot and landing coordinates.">
-        <p className="text-xs text-amber-300" role="status">{data.wagonWheel?.reason || 'No verified shot coordinates are available.'}</p>
+      <ChartFrame title="Wagon wheel" description="Only scorer-entered shot direction and distance are plotted.">
+        {data.wagonWheel?.available ? (
+          <svg viewBox="0 0 240 220" role="img" aria-label="Wagon wheel from recorded shot coordinates" className="mx-auto w-full max-w-[300px]">
+            <circle cx="120" cy="108" r="88" fill="#14532d" fillOpacity=".18" stroke="#64748b" strokeDasharray="3 4" />
+            <circle cx="120" cy="108" r="58" fill="none" stroke="#475569" strokeDasharray="3 4" />
+            <circle cx="120" cy="108" r="28" fill="none" stroke="#475569" strokeDasharray="3 4" />
+            <circle cx="120" cy="108" r="3" fill="#f8fafc" />
+            {data.wagonWheel.deliveries.map((shot) => {
+              const radians = shot.angle * Math.PI / 180;
+              const radius = Math.min(88, shot.distance / 120 * 88);
+              const x = 120 + Math.sin(radians) * radius;
+              const y = 108 - Math.cos(radians) * radius;
+              return <g key={shot.seq}><line x1="120" y1="108" x2={x} y2={y} stroke={shot.isWicket ? "#fb7185" : shot.runs >= 4 ? "#fbbf24" : "#38bdf8"} strokeWidth="2" opacity=".8" /><circle cx={x} cy={y} r="3" fill={shot.isWicket ? "#fb7185" : "#f8fafc"}><title>{'Ball ' + shot.seq + ': ' + shot.runs + ' runs, ' + shot.distance + 'm'}</title></circle></g>;
+            })}
+          </svg>
+        ) : <p className="text-xs text-amber-300" role="status">{data.wagonWheel?.reason || 'No scorer-entered shot coordinates are available yet.'}</p>}
+      </ChartFrame>
+      <ChartFrame title="Pitch map" description="Recorded landing points on a normalized 0–100 pitch coordinate grid.">
+        {data.pitchMap?.available ? (
+          <svg viewBox="0 0 160 240" role="img" aria-label="Pitch landing map from recorded coordinates" className="mx-auto w-full max-w-[180px]">
+            <rect x="18" y="8" width="124" height="224" rx="4" fill="#166534" fillOpacity=".2" stroke="#64748b" />
+            <rect x="48" y="8" width="64" height="224" fill="#a16207" fillOpacity=".18" stroke="#a8a29e" strokeDasharray="3 3" />
+            {data.pitchMap.deliveries.map((delivery) => <circle key={delivery.seq} cx={18 + delivery.x * 1.24} cy={8 + delivery.y * 2.24} r="3.5" fill={delivery.isWicket ? "#fb7185" : "#38bdf8"}><title>{'Ball ' + delivery.seq + ', ' + delivery.batter}</title></circle>)}
+          </svg>
+        ) : <p className="text-xs text-amber-300" role="status">{data.pitchMap?.reason || 'No scorer-entered pitch landing coordinates are available yet.'}</p>}
       </ChartFrame>
       <FantasyTeamBuilder match={match} analytics={data} />
       <PlayerComparison match={match} />

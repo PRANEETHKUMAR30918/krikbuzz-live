@@ -108,6 +108,7 @@ test('player and bowling analysis is derived from deliveries without inventing l
   assert.equal(bowler.legalBalls, 2);
   assert.equal(bowler.economy, 18);
   assert.equal(result.wagonWheel.available, false);
+  assert.equal(result.pitchMap.available, false);
   assert.match(result.wagonWheel.reason, /coordinates/i);
 });
 
@@ -139,4 +140,15 @@ test('career profile aggregates batting and bowling from stored delivery rows', 
     const bowlingProfile = db.getPlayerCareerStats(bowler);
     assert.equal(bowlingProfile.bowling.wickets, 1);
   } finally { db.close(); }
+});
+
+test('wagon wheel and pitch map expose only explicitly recorded coordinates', () => {
+  const result = buildMatchAnalytics([
+    ball({ seq: 1, shotAngle: 90, shotDistance: 60, pitchX: 25, pitchY: 70, batterRuns: 4, totalRuns: 4 }),
+    ball({ seq: 2, shotAngle: null, shotDistance: null, pitchX: null, pitchY: null }),
+  ]);
+  assert.equal(result.wagonWheel.available, true);
+  assert.deepEqual(result.wagonWheel.deliveries.map(({ angle, distance }) => [angle, distance]), [[90, 60]]);
+  assert.equal(result.pitchMap.available, true);
+  assert.deepEqual(result.pitchMap.deliveries.map(({ x, y }) => [x, y]), [[25, 70]]);
 });

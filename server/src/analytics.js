@@ -137,15 +137,30 @@ export function buildMatchAnalytics(balls = []) {
     economy: row.legalBalls ? Number((row.runs * 6 / row.legalBalls).toFixed(2)) : 0,
   })).sort((a, b) => a.innings - b.innings || a.over - b.over || a.bowler.localeCompare(b.bowler));
 
-  // The current delivery schema has no shot/landing coordinates. Never draw
-  // a fabricated wagon wheel or pitch map from runs alone.
-  const wagonWheel = { available: false, reason: 'Shot coordinates are not captured by the scorer yet.' };
+  // Only scorer-entered coordinates are plotted; missing values are never inferred.
+  const wagonDeliveries = ordered.filter((ball) =>
+    ball.shotAngle != null && ball.shotDistance != null &&
+    Number.isFinite(Number(ball.shotAngle)) && Number.isFinite(Number(ball.shotDistance))
+  ).map((ball) => ({
+    seq: Number(ball.seq), batter: ball.batter, runs: Number(ball.totalRuns ?? ball.runs ?? 0),
+    angle: Number(ball.shotAngle), distance: Number(ball.shotDistance), isWicket: Boolean(ball.isWicket),
+  }));
+  const pitchDeliveries = ordered.filter((ball) =>
+    ball.pitchX != null && ball.pitchY != null &&
+    Number.isFinite(Number(ball.pitchX)) && Number.isFinite(Number(ball.pitchY))
+  ).map((ball) => ({
+    seq: Number(ball.seq), batter: ball.batter, x: Number(ball.pitchX), y: Number(ball.pitchY),
+    isWicket: Boolean(ball.isWicket),
+  }));
+  const wagonWheel = { available: wagonDeliveries.length > 0, reason: wagonDeliveries.length ? null : 'No scorer-entered shot coordinates are available yet.', deliveries: wagonDeliveries };
+  const pitchMap = { available: pitchDeliveries.length > 0, reason: pitchDeliveries.length ? null : 'No scorer-entered pitch landing coordinates are available yet.', deliveries: pitchDeliveries };
 
   return {
     playerProfiles,
     bowlingAnalysis,
     bowlingByOver,
     wagonWheel,
+    pitchMap,
     overs: overRows,
     worm,
     partnerships,

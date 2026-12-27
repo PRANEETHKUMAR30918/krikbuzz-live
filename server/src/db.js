@@ -88,6 +88,10 @@ export function createDatabase(config) {
       is_wicket INTEGER NOT NULL DEFAULT 0,
       wicket_type TEXT,
       dismissed_batter TEXT,
+      shot_angle REAL,
+      shot_distance REAL,
+      pitch_x REAL,
+      pitch_y REAL,
       batter TEXT NOT NULL,
       non_striker TEXT NOT NULL,
       bowler TEXT NOT NULL,
@@ -220,6 +224,12 @@ export function createDatabase(config) {
     CREATE INDEX IF NOT EXISTS idx_push_subscriptions_match
       ON push_subscriptions(match_id);
   `);
+
+  // Additive migration: older deliveries remain NULL until a scorer records coordinates.
+  const ballColumns = new Set(db.prepare('PRAGMA table_info(balls)').all().map((column) => column.name));
+  for (const [column, type] of [['shot_angle', 'REAL'], ['shot_distance', 'REAL'], ['pitch_x', 'REAL'], ['pitch_y', 'REAL']]) {
+    if (!ballColumns.has(column)) db.exec(`ALTER TABLE balls ADD COLUMN ${column} ${type}`);
+  }
 
   function seed() {
     const now = new Date().toISOString();
@@ -439,6 +449,10 @@ export function createDatabase(config) {
       isWicket: Boolean(row.is_wicket),
       wicketType: row.wicket_type || null,
       dismissedBatter: row.dismissed_batter || null,
+      shotAngle: row.shot_angle == null ? null : row.shot_angle,
+      shotDistance: row.shot_distance == null ? null : row.shot_distance,
+      pitchX: row.pitch_x == null ? null : row.pitch_x,
+      pitchY: row.pitch_y == null ? null : row.pitch_y,
       batter: row.batter,
       nonStriker: row.non_striker,
       bowler: row.bowler,
@@ -740,8 +754,9 @@ export function createDatabase(config) {
           `INSERT INTO balls (
             id, match_id, cycle, seq, innings, over, ball_in_over, is_legal,
             extra_type, batter_runs, extras, total_runs, is_wicket, wicket_type,
-            dismissed_batter, batter, non_striker, bowler, commentary, ai_generated, timestamp
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            dismissed_batter, shot_angle, shot_distance, pitch_x, pitch_y,
+            batter, non_striker, bowler, commentary, ai_generated, timestamp
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           id,
           ball.matchId,
@@ -758,6 +773,10 @@ export function createDatabase(config) {
           ball.isWicket ? 1 : 0,
           ball.wicketType || null,
           ball.dismissedBatter || null,
+          ball.shotAngle ?? null,
+          ball.shotDistance ?? null,
+          ball.pitchX ?? null,
+          ball.pitchY ?? null,
           ball.batter,
           ball.nonStriker,
           ball.bowler,

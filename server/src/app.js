@@ -1093,6 +1093,22 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
         });
       }
     }
+    const coordinateFields = [['shotAngle', 0, 359.9], ['shotDistance', 0, 120], ['pitchX', 0, 100], ['pitchY', 0, 100]];
+    const coordinates = {};
+    for (const [field, min, max] of coordinateFields) {
+      if (body[field] === undefined || body[field] === null || body[field] === '') continue;
+      const value = Number(body[field]);
+      if (!Number.isFinite(value) || value < min || value > max) {
+        return res.status(400).json({ error: field + ' must be a finite number between ' + min + ' and ' + max });
+      }
+      coordinates[field] = value;
+    }
+    if ((coordinates.shotAngle === undefined) !== (coordinates.shotDistance === undefined)) {
+      return res.status(400).json({ error: 'shotAngle and shotDistance must be supplied together' });
+    }
+    if ((coordinates.pitchX === undefined) !== (coordinates.pitchY === undefined)) {
+      return res.status(400).json({ error: 'pitchX and pitchY must be supplied together' });
+    }
     const results = [];
     for (let i = 0; i < count; i++) {
       const simRes = await simulator.bowlOneBall(match.id, {
@@ -1104,6 +1120,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
         nonStriker: body.nonStriker,
         bowler: body.bowler,
         dismissedBatter: body.dismissedBatter,
+        ...coordinates,
       });
       results.push(simRes);
     }
