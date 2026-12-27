@@ -488,7 +488,12 @@ test('contract: auth rejects oversized or malformed signup and login input', asy
   assert.equal(malformedLogin.status, 400);
 });
 
-test('contract: auth signup/login, role enforcement (fan cannot escalate or simulate)', async () => {
+test('contract: auth signup/login, demo fan access, role enforcement (fan cannot escalate or simulate)', async () => {
+  const demoLogin = await req('/api/auth/demo-login', { method: 'POST' });
+  assert.equal(demoLogin.status, 200);
+  assert.equal(demoLogin.data.user.role, 'fan');
+  assert.ok(demoLogin.data.token);
+
   // Attempt to pass role: "admin" during public signup — must STILL be "fan"
   const signup = await req('/api/auth/signup', {
     method: 'POST',
