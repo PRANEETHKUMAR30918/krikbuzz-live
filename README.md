@@ -102,7 +102,7 @@ Copy `.env.example` to `.env` to override local demo credentials and configure o
 The repository includes a multi-stage, non-root Docker image and a single-instance Compose deployment. The current SQLite persistence layer is intentionally run as **one application instance**; do not scale this Compose service horizontally.
 
 1. Copy `.env.example` to `.env`.
-2. Set `NODE_ENV=production`, a unique `JWT_SECRET` of at least 32 characters, valid admin/fan emails, distinct passwords of at least 12 characters, `CORS_ORIGIN` to the exact public frontend origin(s), and the required server-side moderation provider credential.
+2. Set `NODE_ENV=production`, a unique `JWT_SECRET` of at least 32 characters, valid admin/fan emails, distinct passwords of at least 12 characters, `CORS_ORIGIN` to the exact public frontend origin(s), and an exact `CORS_ORIGIN`. Rule-based chat moderation works without an external AI provider; remote moderation is optional.
 3. Keep provider credentials only in this private `.env` file. Do not commit it.
 4. Build and start with `docker compose up --build -d`.
 5. Verify `http://localhost:4000/api/health` and inspect startup logs with `docker compose logs -f app`.
