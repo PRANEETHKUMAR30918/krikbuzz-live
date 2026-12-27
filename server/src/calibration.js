@@ -69,3 +69,106 @@ export function evaluateProbabilityCalibration(samples, {
         : 'Calibration error exceeds the configured threshold; recalibration and holdout evaluation are required.',
   };
 }
+
+
+function matchPartition(matchId) {
+  let hash = 2166136261;
+  for (const character of String(matchId)) {
+    hash ^= character.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % 5;
+}
+
+function isotonicKnots(samples) {
+  const sorted = [...samples].sort((a, b) => a.probability - b.probability);
+  const blocks = [];
+  for (const sample of sorted) {
+    blocks.push({
+      upperBound: sample.probability,
+      count: 1,
+      outcomeSum: sample.outcome,
+    });
+    while (blocks.length > 1) {
+      const right = blocks[blocks.length - 1];
+      const left = blocks[blocks.length - 2];
+      if (left.outcomeSum / left.count <= right.outcomeSum / right.count) break;
+      blocks.splice(-2, 2, {
+        upperBound: right.upperBound,
+        count: left.count + right.count,
+        outcomeSum: left.outcomeSum + right.outcomeSum,
+      });
+    }
+  }
+  return blocks.map((block) => ({
+    upperBound: Number(block.upperBound.toFixed(6)),
+    calibratedProbability: Number((block.outcomeSum / block.count).toFixed(6)),
+    sampleCount: block.count,
+  }));
+}
+
+export function applyIsotonicCalibration(probability, knots) {
+  if (!Number.isFinite(probability) || probability < 0 || probability > 1) {
+    throw new RangeError('probability must be between 0 and 1');
+  }
+  if (!Array.isArray(knots) || knots.length === 0) {
+    throw new TypeError('a non-empty isotonic calibration curve is required');
+  }
+  const knot = knots.find((entry) => probability <= entry.upperBound) || knots[knots.length - 1];
+  return knot.calibratedProbability;
+}
+
+/**
+ * Fit an isotonic mapping using match-grouped train/holdout separation.
+ * Each match is assigned wholly to one partition to prevent delivery leakage.
+ * This function deliberately requires real match IDs and a substantial sample.
+ */
+export function fitIsotonicCalibration(samples, {
+  minSamples = 500,
+  minMatches = 20,
+  minHoldoutSamples = 50,
+} = {}) {
+  if (!Array.isArray(samples)) throw new TypeError('samples must be an array');
+  const rows = samples.map((sample, index) => {
+    const probability = Number(sample?.probability);
+    const outcome = Number(sample?.outcome);
+    const matchId = typeof sample?.matchId === 'string' ? sample.matchId.trim() : '';
+    if (!matchId || !Number.isFinite(probability) || probability < 0 || probability > 1 || ![0, 1].includes(outcome)) {
+      throw new RangeError('Invalid calibration sample at index ' + index + ': matchId, probability 0..1 and binary outcome are required');
+    }
+    return { matchId, probability, outcome };
+  });
+  const matchIds = [...new Set(rows.map((row) => row.matchId))];
+  if (rows.length < minSamples || matchIds.length < minMatches) {
+    throw new RangeError('Insufficient calibration data: require at least ' + minSamples + ' predictions across ' + minMatches + ' distinct matches');
+  }
+  const train = rows.filter((row) => matchPartition(row.matchId) !== 0);
+  const holdout = rows.filter((row) => matchPartition(row.matchId) === 0);
+  if (holdout.length < minHoldoutSamples || new Set(train.map((row) => row.matchId)).size < 2) {
+    throw new RangeError('Match-grouped split produced an insufficient holdout or training set; collect more distinct matches');
+  }
+  const knots = isotonicKnots(train);
+  const raw = evaluateProbabilityCalibration(holdout, { minSamples: minHoldoutSamples });
+  const calibratedSamples = holdout.map((row) => ({
+    probability: applyIsotonicCalibration(row.probability, knots),
+    outcome: row.outcome,
+  }));
+  const calibrated = evaluateProbabilityCalibration(calibratedSamples, { minSamples: minHoldoutSamples });
+  return {
+    method: 'isotonic-regression-match-grouped-v1',
+    sampleCount: rows.length,
+    matchCount: matchIds.length,
+    trainingSampleCount: train.length,
+    holdoutSampleCount: holdout.length,
+    knots,
+    holdout: {
+      rawBrierScore: raw.brierScore,
+      calibratedBrierScore: calibrated.brierScore,
+      rawExpectedCalibrationError: raw.expectedCalibrationError,
+      calibratedExpectedCalibrationError: calibrated.expectedCalibrationError,
+      brierImproved: calibrated.brierScore < raw.brierScore,
+      calibrationErrorImproved: calibrated.expectedCalibrationError < raw.expectedCalibrationError,
+    },
+    warning: 'Do not enable this curve in production unless the dataset is sourced from real completed matches and the untouched holdout improves reliability. Re-evaluate after every scoring or model change.',
+  };
+}
