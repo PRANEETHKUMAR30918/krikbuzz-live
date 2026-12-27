@@ -24,12 +24,16 @@ test('Cricsheet dataset builder samples one observation per completed over and e
     const input = path.join(temp, 'input');
     fs.mkdirSync(input);
     const firstInnings = { team: 'Team A', overs: [{ over: 0, deliveries: [delivery(16)] }] };
-    const secondDeliveries = Array.from({ length: 18 }, (_, index) => delivery(1, index === 0 ? { wides: 1 } : undefined));
+    const secondDeliveries = [delivery(0, { wides: 1 }), ...Array.from({ length: 18 }, () => delivery(1))];
     const valid = {
       info: { match_type: 'T20', overs: 3, teams: ['Team A', 'Team B'], outcome: { winner: 'Team B' } },
       innings: [
         firstInnings,
-        { team: 'Team B', overs: [0, 1, 2].map((over) => ({ over, deliveries: secondDeliveries.slice(over * 6, (over + 1) * 6) })) },
+        { team: 'Team B', overs: [
+          { over: 0, deliveries: secondDeliveries.slice(0, 7) },
+          { over: 1, deliveries: secondDeliveries.slice(7, 13) },
+          { over: 2, deliveries: secondDeliveries.slice(13, 19) },
+        ] },
       ],
     };
     const noResult = {
