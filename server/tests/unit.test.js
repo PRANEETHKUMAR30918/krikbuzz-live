@@ -8,6 +8,7 @@ import {
   computeInningsScorecard,
   computeMatchState,
   formatDismissal,
+  formatBallBadge,
   buildMatchFacts,
 } from '../src/cricket.js';
 import {
@@ -32,6 +33,13 @@ test('bowler quota is one fifth of innings overs, rounded up', () => {
   assert.equal(maxBowlerLegalBalls(20), 24);
   assert.equal(maxBowlerLegalBalls(50), 60);
   assert.throws(() => maxBowlerLegalBalls(0), RangeError);
+});
+
+test('ball badges retain extras and runs when a wicket falls on an extra delivery', () => {
+  assert.equal(formatBallBadge({ isWicket: true, extraType: 'noball', batterRuns: 2, totalRuns: 3 }), '2Nb+W');
+  assert.equal(formatBallBadge({ isWicket: true, extraType: 'wide', totalRuns: 2 }), '2Wd+W');
+  assert.equal(formatBallBadge({ isWicket: true, extraType: 'bye', totalRuns: 1 }), '1B+W');
+  assert.equal(formatBallBadge({ isWicket: true, extraType: null, totalRuns: 0 }), 'W');
 });
 
 test('dismissal labels do not invent an unrecorded catcher or wicketkeeper', () => {
