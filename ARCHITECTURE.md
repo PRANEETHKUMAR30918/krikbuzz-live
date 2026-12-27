@@ -23,7 +23,7 @@ The browser uses the same-origin API and WebSocket endpoints in production. Vite
 - `server/src/app.js`: HTTP routes, authentication/role checks, prediction submission, chat moderation/rate limits and Ask the Match.
 - `server/src/db.js`: SQLite schema, seed data and persistence operations.
 - `server/src/cricket.js`: scorecard and match-state calculations from recorded deliveries.
-- `server/src/simulator.js`: demo and admin-triggered delivery generation, score settlement and AI commentary orchestration.
+- `server/src/simulator.js`: demo and admin-triggered delivery generation, score settlement and AI commentary orchestration. The seeded `demo` loop targets a 2,000 ms interval by default (configurable from 500–3,000 ms); completed cycles roll directly into a fresh cycle without a deliberate cooldown. Host load and slow I/O can still delay individual deliveries.
 - `server/src/wsHub.js`: WebSocket room membership, snapshot, replay, live event fan-out, heartbeat and delivery telemetry.
 - `server/src/pubsub.js`: in-process EventEmitter by default, Redis Pub/Sub when `REDIS_URL` is configured; production startup fails closed if an explicitly configured Redis service is unavailable.
 - `server/src/ai.js`: provider adapters, deterministic fallback answers, commentary, innings summary and numeric grounding checks.
