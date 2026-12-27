@@ -10,6 +10,7 @@ export function useMatchSocket({
   initialSeq = null,
   onSnapshot,
   onBall,
+  onCorrection,
   onCommentaryUpdate,
   onChat,
   onLeaderboard,
@@ -26,6 +27,7 @@ export function useMatchSocket({
   callbacksRef.current = {
     onSnapshot,
     onBall,
+    onCorrection,
     onCommentaryUpdate,
     onChat,
     onLeaderboard,
@@ -106,7 +108,9 @@ export function useMatchSocket({
           return;
         }
 
-        if (msg.type === 'commentary_update') {
+        if (msg.type === 'score_correction') {
+          callbacksRef.current.onCorrection?.(msg);
+        } else if (msg.type === 'commentary_update') {
           callbacksRef.current.onCommentaryUpdate?.(msg);
         } else if (msg.type === 'chat') {
           callbacksRef.current.onChat?.(msg.message);
