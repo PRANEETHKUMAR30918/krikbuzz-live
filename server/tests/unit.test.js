@@ -29,6 +29,30 @@ import {
   createAIService,
 } from '../src/ai.js';
 
+test('production deployment guards require Redis when requested', () => {
+  assert.throws(
+    () => loadConfig({ redisRequired: true, redisUrl: '' }),
+    /REDIS_REQUIRED=true requires REDIS_URL/
+  );
+  assert.doesNotThrow(() => loadConfig({ redisRequired: true, redisUrl: 'redis://localhost:6379' }));
+});
+
+test('persistent database guard requires DB_PATH inside the mounted data directory', () => {
+  assert.throws(
+    () => loadConfig({ requirePersistentDb: true, persistentDataDir: '/var/data', dbPath: '/app/data/krikbuzz.db' }),
+    /DB_PATH must be located inside PERSISTENT_DATA_DIR/
+  );
+  assert.doesNotThrow(() => loadConfig({
+    requirePersistentDb: true,
+    persistentDataDir: '/var/data',
+    dbPath: '/var/data/krikbuzz.db',
+  }));
+  assert.throws(
+    () => loadConfig({ requirePersistentDb: true, persistentDataDir: '', dbPath: '/var/data/krikbuzz.db' }),
+    /PERSISTENT_DATA_DIR is required/
+  );
+});
+
 test('runtime refuses DATABASE_URL until the PostgreSQL repository is implemented', () => {
   const previous = process.env.DATABASE_URL;
   process.env.DATABASE_URL = 'postgresql://localhost/krikbuzz';
