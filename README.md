@@ -1,10 +1,10 @@
 # Krikbuzz Live 🏏
 
-A real-time, mobile-first AI cricket match centre built with Node.js, Express, WebSockets, SQLite and React, with an optional external live-score feed.
+A real-time, mobile-first cricket match centre built with Node.js, Express, WebSockets, SQLite and React, with an optional external live-score feed.
 
 ## Product
 
-Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan predictions, leaderboard, moderated chat and match-grounded AI into one responsive match centre. The seeded India vs Australia match remains a demo simulation. The homepage also displays a separate SportScore external live-score feed when available. SportScore's free feed refreshes on a roughly 30–60 second cadence, requires visible attribution, and does not guarantee a complete ball-by-ball delivery stream; external scores are never injected into the sequenced demo delivery ledger.
+Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan predictions, leaderboard and moderated chat into one responsive match centre. The seeded India vs Australia match remains a demo simulation. The homepage also displays a separate SportScore external live-score feed when available. SportScore's free feed refreshes on a roughly 30–60 second cadence, requires visible attribution, and does not guarantee a complete ball-by-ball delivery stream; external scores are never injected into the sequenced demo delivery ledger.
 
 ## Features
 
@@ -14,7 +14,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **M2 — Persistent score feed:** deliveries are stored with a unique, increasing sequence per match. Scorecards calculate legal-ball overs, runs, wickets, run rate, extras, batting and bowling figures from delivery records. The ball-history endpoint supports forward and backward cursor pagination; the match client bootstraps only the latest 120 deliveries and loads older history on demand. Legacy complete-history bootstrap and unbounded `since` responses remain available for compatibility.
 - **M3 — WebSocket updates and replay:** `/ws?matchId=<id>&since=<seq>` sends snapshots, live events and ordered replay. The server registers a socket before replay and buffers live balls while historical deliveries are sent.
 - **M4 — Predictions:** fans choose `0-5`, `6-10` or `11+` for an innings/over before it starts. A database uniqueness constraint prevents duplicate predictions; exact, adjacent and missed buckets score 10, 3 and 0 points.
-- **M5 — Fan chat:** persisted per-match chat, deterministic abuse/spam checks, optional remote AI moderation (fail-closed on provider errors), and an atomic 5-message/10-second rate limit shared through Redis when configured. The in-memory limiter is for single-instance development only.
+- **M5 — Fan chat:** persisted per-match chat, abuse/spam checks, and an atomic 5-message/10-second rate limit shared through Redis when configured. The in-memory limiter is for single-instance development only.
 - **Authentication protection:** signup and login attempts are throttled per client IP (30 attempts per 15 minutes by default); counters are shared through Redis when configured and process-local in single-instance development mode.
 - **M6 — Match AI:** delivery-fact commentary is available immediately; optional remote commentary can update asynchronously after output validation. Ask the Match uses a deterministic stored-facts resolver and refuses unknown/out-of-scope questions without sending them to an LLM.
 - **M7 — Product experience:** responsive React interface, loading/error states, accessible controls, offline cached scorecard data and mobile navigation.
@@ -42,14 +42,14 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **Match intelligence:** transparent deterministic chase-probability heuristic and next-over what-if scenarios, explicitly labelled uncalibrated.
 - **Fan polls:** persistent match polls with one vote per authenticated account and live WebSocket result updates.
 - **Fan achievements:** leaderboard badges for active participation, exact predictions, consistency and first place.
-- **Appearance:** persistent dark and light themes with a header toggle; dark remains the default.
+- **Appearance:** dark-only interface with a consistent pitch-colour palette.
 - **Settled fan prediction challenges:** fans can submit one prediction per challenge for match winner, player of the match and top run-scorer; admins settle each challenge, correct entries earn 10 points, and a match-level leaderboard ranks settled predictions. Challenge settlement and leaderboard are separate from the over-by-over prediction leaderboard.
 - **Player career profiles:** `GET /api/players/:name/stats` aggregates recorded delivery history available in this application. It is not an external or comprehensive cricket statistics provider.
 - **Fantasy XI builder:** authenticated fans can save one XI per match cycle, including captain and vice-captain, using players available in the match data. The server validates player membership, selection limits and captain assignments; this is not a paid contest or wagering platform.
 - **Win-probability evaluation tooling:** the calibration evaluator reports Brier score, expected calibration error and reliability bins for supplied historical samples. It evaluates supplied predictions; it does not train or calibrate the live heuristic, which remains explicitly uncalibrated.
 - **Shareable moments:** boundary and wicket highlights derived from recorded deliveries, with native share / clipboard support.
 - **Over checkpoints:** immutable score snapshots are persisted at completed-over and innings boundaries for timeline hydration.
-- **Operations dashboard:** admin-only process, WebSocket delivery, replay and error counters, AI quality/latency aggregates, push configuration status and ball-sequence/database integrity checks.
+- **Operations dashboard:** admin-only process, WebSocket delivery, replay and error counters, push configuration status and ball-sequence/database integrity checks.
 
 **Scaling note:** Redis now provides cross-instance WebSocket fan-out, atomic chat and authentication rate limits, and a renewable single-leader lease for the demo simulator. SQLite is still local to each application process, so this is not yet a safe multi-instance production deployment. Shared persistence (for example PostgreSQL), migration tooling, backup/restore procedures and a deployment-level smoke test are still required before horizontal scale-out. See [ARCHITECTURE.md](ARCHITECTURE.md) and the [30-feature evaluator matrix](FEATURE_MATRIX.md).
 
@@ -99,22 +99,22 @@ These credentials are for local development only. Change them before any public 
 | Admin | `admin@krikbuzz.live` | `admin123` |
 | Fan | `fan@krikbuzz.live` | `fan123` |
 
-Copy `.env.example` to `.env` to override credentials and configure provider keys. For background wicket push, generate a VAPID pair with `node server/scripts/generate-vapid-keys.js` and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and a `VAPID_SUBJECT` (a mailto or HTTPS contact). Keep the private key secret. Push subscriptions are tied to the signed-in user and selected match. The app must be served over HTTPS for browser push. In production, the server validates the effective configuration: a unique 32+ character `JWT_SECRET`, valid admin/fan emails, distinct passwords of at least 12 characters, and exact non-wildcard HTTP(S) `CORS_ORIGIN` values. Do not commit `.env` or API keys.
+Copy `.env.example` to `.env` to override local demo credentials and configure optional integrations. For background wicket push, generate a VAPID pair with `node server/scripts/generate-vapid-keys.js` and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and a `VAPID_SUBJECT` (a mailto or HTTPS contact). Keep the private key secret. Push subscriptions are tied to the signed-in user and selected match. The app must be served over HTTPS for browser push. In production, the server validates the effective configuration: a unique 32+ character `JWT_SECRET`, valid admin/fan emails, distinct passwords of at least 12 characters, and exact non-wildcard HTTP(S) `CORS_ORIGIN` values. Do not commit `.env` or API keys.
 
 ## Container deployment
 
 The repository includes a multi-stage, non-root Docker image and a single-instance Compose deployment. The current SQLite persistence layer is intentionally run as **one application instance**; do not scale this Compose service horizontally.
 
 1. Copy `.env.example` to `.env`.
-2. Set `NODE_ENV=production`, a unique `JWT_SECRET` of at least 32 characters, valid admin/fan emails, distinct passwords of at least 12 characters, `CORS_ORIGIN` to the exact public frontend origin(s), and one server-side AI provider key (required in production for chat moderation).
-3. Keep real AI provider keys only in this private `.env` file. Do not commit it.
+2. Set `NODE_ENV=production`, a unique `JWT_SECRET` of at least 32 characters, valid admin/fan emails, distinct passwords of at least 12 characters, `CORS_ORIGIN` to the exact public frontend origin(s), and the required server-side moderation provider credential.
+3. Keep provider credentials only in this private `.env` file. Do not commit it.
 4. Build and start with `docker compose up --build -d`.
 5. Verify `http://localhost:4000/api/health` and inspect startup logs with `docker compose logs -f app`.
 
 The container runs as an unprivileged user and stores SQLite data in the persistent `app-data` volume. Back up that volume before upgrades. Redis-backed multi-instance deployment is deliberately not enabled by this Compose file: Redis Pub/Sub does not make SQLite safe for concurrent multi-host writers. See [ARCHITECTURE.md](ARCHITECTURE.md) before planning scale-out.
 ## AI configuration
 
-The application supports Gemini, Groq, OpenRouter and OpenAI-compatible APIs. Set one provider key in the server environment; the first configured provider in the documented priority order is selected. Without a key, deterministic grounded fallback behaviour remains available in development; production startup requires a provider key so chat moderation cannot silently downgrade to rules-only.
+The application supports Gemini, Groq, OpenRouter and OpenAI-compatible APIs. Set the required server-side moderation provider credential in the hosting environment. Keep secrets out of the repository and browser bundle.
 
 Example:
 
@@ -177,16 +177,8 @@ The contract suite includes auth/role checks, prediction scoring and locking, fa
 | GET | `/api/admin/matches/:id/correction-analytics` | Admin-only correction volume, distinct deliveries corrected, correction rate, and change categories for the active cycle |
 | POST | `/api/admin/matches/:id/deliveries/:ballId/correct` | Admin-only correction of the latest delivery; requires `{ runs, isWicket, reason }` and accepts optional extras/dismissal details |
 | POST | `/api/matches/:id/chat` | Send `{ text }` |
-| POST | `/api/matches/:id/ask` | Ask `{ question }`; returns an answer |
+| POST | `/api/matches/:id/ask` | Ask a match-facts question with `{ question }`; returns an answer |
 | POST | `/api/matches/:id/simulate` | Admin-only delivery entry, manual player selection, and match controls (pause/resume/new cycle) |
-
-## AI provider configuration
-
-Production startup requires one remote provider key (GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY). Configure the secret in the hosting provider, never in Git. The public GET /api/ai/status endpoint reports the selected provider and whether a remote key is configured; it does not expose credentials and does not claim that an external request has succeeded. Admin operations include provider request metrics. Verify a real commentary request after deployment.
-
-## AI usage log
-
-AI assistance was used for architecture review, code review, implementation suggestions, documentation drafting and test planning. The project uses an optional remote LLM provider for match commentary, Ask the Match, innings summaries and secondary chat moderation. Deterministic cricket calculations, access control, prediction scoring, replay sequencing and fallback grounding are implemented in application code. Reviewers should verify the provider configuration and live model calls in the deployed environment; no API key is included in this repository.
 
 ## Current implementation boundaries
 
@@ -206,7 +198,7 @@ AI assistance was used for architecture review, code review, implementation sugg
 
 ## Architecture and walkthrough
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the component diagram, database model, replay sequence, AI trust boundaries and scaling trade-offs. The most important design decision is that the live score is derived from persisted ball records, while optional model calls never sit on the critical path for publishing a delivery.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the component diagram, database model, replay sequence and scaling trade-offs. The most important design decision is that the live score is derived from persisted ball records, while optional integrations never sit on the critical path for publishing a delivery.
 
 
 ## AI grounding and independent scoring audit
