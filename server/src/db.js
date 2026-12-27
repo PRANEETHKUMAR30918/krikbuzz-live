@@ -636,6 +636,30 @@ export function createDatabase(config) {
         .map(mapBall);
     },
 
+    getRecentCycleBalls(matchId, cycle, limit = 120) {
+      return db
+        .prepare(
+          `SELECT * FROM balls
+           WHERE match_id = ? AND cycle = ?
+           ORDER BY seq DESC
+           LIMIT ?`
+        )
+        .all(matchId, cycle, limit)
+        .map(mapBall);
+    },
+
+    getBallsBefore(matchId, cycle, beforeSeq, limit = 120) {
+      return db
+        .prepare(
+          `SELECT * FROM balls
+           WHERE match_id = ? AND cycle = ? AND seq < ?
+           ORDER BY seq DESC
+           LIMIT ?`
+        )
+        .all(matchId, cycle, Number(beforeSeq), limit)
+        .map(mapBall);
+    },
+
     getCycleBalls(matchId, cycle) {
       return db
         .prepare(
