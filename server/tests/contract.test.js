@@ -591,7 +591,7 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
     body: {
       runs: 1, extraType: 'wide', isWicket: true, wicketType: 'stumped',
       dismissedBatter: 'Virat Kohli', batter: 'Virat Kohli',
-      nonStriker: 'Faf du Plessis', bowler: 'Jasprit Bumrah',
+      nonStriker: 'Rajat Patidar', bowler: 'Jasprit Bumrah',
     },
   });
   assert.equal(wideStumping.status, 201);
