@@ -770,7 +770,7 @@ test('contract: predictions locking, no double prediction, scoring & leaderboard
   assert.equal(alice.exactHits, 1);
 });
 
-test('contract: fan chat rate limit (5 / 10s) and AI moderation (422)', async () => {
+test('contract: fan chat rate limit (5 / 10s) and community moderation (422)', async () => {
   const bob = await req('/api/auth/signup', {
     method: 'POST',
     body: { email: 'bob@test.com', password: 'password123', name: 'Bob' },
@@ -796,7 +796,7 @@ test('contract: fan chat rate limit (5 / 10s) and AI moderation (422)', async ()
   assert.equal(blocked.status, 422);
   assert.equal(blocked.data.flagged, true);
 
-  // The abusive attempt is charged against the quota before AI moderation.
+  // The abusive attempt is charged against the quota before moderation.
   // Four clean messages therefore complete the five-attempt window.
   for (let i = 1; i <= 4; i++) {
     const ok = await req('/api/matches/demo/chat', {
