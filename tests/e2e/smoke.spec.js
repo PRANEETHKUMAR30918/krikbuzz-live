@@ -70,7 +70,7 @@ test('home page accessibility scan reports no critical or serious WCAG 2A/2AA vi
 test('dark theme is enforced and remains dark after reload', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('html')).toHaveJSProperty('style.colorScheme', 'dark');
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
   await expect(page.getByRole('button', { name: /switch to (light|dark) mode/i })).toHaveCount(0);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
