@@ -33,6 +33,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **Full-feed match analytics:** server-derived Manhattan, worm, partnership, run-rate progression, scoring distribution, boundary and extras aggregates. Analytics are not truncated to the last 120 client-side feed entries.
 - **Downloadable match reports:** export the current match cycle as CSV with match summary and ordered delivery records; CSV cells are quoted and spreadsheet-formula-like values are neutralized.
 - **Independent score audit:** admins can compare each innings' stored-delivery totals, extras and bowler figures against a separate scorer and the canonical scorecard. The audit reports field-level discrepancies and explicitly does not certify source-data accuracy or every cricket-law edge case.
+- **Manual scoring console:** admins can record dot balls, run values, extras, dismissals and the striker/non-striker/bowler from the active team lineups. The server validates player membership and delivery inputs before persisting the ball; no-ball penalty runs are calculated by the scoring engine.
 - **Player comparison:** compare batting and bowling figures side by side, with repeat appearances aggregated and strike rate/economy recalculated from the match scorecard. It is explicitly match-scoped, not a career-statistics feed.
 - **AI transparency:** admin telemetry reports remote requests/failures, validated commentary, deterministic fallbacks, grounded refusals and aggregate latency.
 - **Redis coordination:** cross-instance WebSocket fan-out, atomic chat/authentication rate limits, and a renewable simulator leader lease. Shared database persistence is still required for safe multi-instance deployment.
@@ -162,10 +163,9 @@ The contract suite includes auth/role checks, prediction scoring and locking, ch
 | GET | `/api/admin/operations` | Admin-only runtime and WebSocket telemetry |
 | GET | `/api/admin/matches/:id/integrity` | Admin-only database and ball-sequence integrity report |
 | GET | `/api/admin/matches/:id/score-audit` | Admin-only independent scorecard consistency audit |
-| GET | `/api/admin/matches/:id/score-audit` | Admin-only independent scorecard consistency audit |
 | POST | `/api/matches/:id/chat` | Send `{ text }` |
 | POST | `/api/matches/:id/ask` | Ask `{ question }`; returns an answer |
-| POST | `/api/matches/:id/simulate` | Admin-only simulator control |
+| POST | `/api/matches/:id/simulate` | Admin-only delivery entry, manual player selection, and match controls (pause/resume/new cycle) |
 
 ## AI usage log
 
