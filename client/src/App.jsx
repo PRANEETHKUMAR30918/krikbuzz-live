@@ -786,7 +786,8 @@ export default function App() {
       </main>
       )}
 
-      {/* Mobile bottom navigation bar */}
+      {/* Match-only mobile bottom navigation */}
+      {activePage === 'match' && (
       <nav
         aria-label="Match centre navigation"
         className="fixed bottom-0 inset-x-0 z-30 lg:hidden border-t border-slate-800 bg-pitch-950/95 backdrop-blur-md"
@@ -817,6 +818,7 @@ export default function App() {
           })}
         </div>
       </nav>
+      )}
 
       <AuthModal
         open={authModalOpen}

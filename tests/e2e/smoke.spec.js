@@ -9,6 +9,12 @@ test('home page loads and backend health is reachable', async ({ page, request }
   await expect(page.locator('#root')).not.toBeEmpty();
 });
 
+test('home page does not show match-only mobile navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByRole('navigation', { name: 'Match centre navigation' })).toHaveCount(0);
+});
+
 test('match deep link renders the match centre on a mobile viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?page=match&match=demo');
