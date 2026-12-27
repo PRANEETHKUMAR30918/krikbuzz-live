@@ -476,8 +476,6 @@ export default function App() {
     <div className="min-h-screen bg-pitch-950 text-slate-100 pb-20 lg:pb-8">
       <Header
         matches={matches}
-        theme={theme}
-        onToggleTheme={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
         selectedMatchId={selectedMatchId}
         onSelectMatch={(id) => { setSelectedMatchId(id); navigateTo('match'); }}
         connectionState={connectionState}
