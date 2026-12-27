@@ -90,3 +90,23 @@ test('net run rate safely handles zero-ball innings and rejects invalid totals',
   assert.throws(() => calculateNetRunRate({ runsScored: -1 }), RangeError);
   assert.throws(() => calculateNetRunRate({ ballsFaced: Number.NaN }), RangeError);
 });
+
+
+test('player and bowling analysis is derived from deliveries without inventing location data', () => {
+  const result = buildMatchAnalytics([
+    ball({ seq: 1, batter: 'A Batter', bowler: 'C Bowler', batterRuns: 4, totalRuns: 4 }),
+    ball({ seq: 2, ballInOver: 2, batter: 'B Batter', bowler: 'C Bowler', batterRuns: 1, totalRuns: 1 }),
+    ball({ seq: 3, ballInOver: 3, batter: 'A Batter', bowler: 'C Bowler', isLegal: false, extraType: 'wide', extras: 1, totalRuns: 1 }),
+    ball({ seq: 4, innings: 2, over: 1, ballInOver: 1, batter: 'X Batter', bowler: 'Y Bowler', batterRuns: 6, totalRuns: 6 }),
+  ]);
+  const batter = result.playerProfiles.find((row) => row.name === 'A Batter');
+  assert.equal(batter.runs, 4);
+  assert.equal(batter.ballsFaced, 1);
+  assert.equal(batter.strikeRate, 400);
+  const bowler = result.bowlingAnalysis.find((row) => row.name === 'C Bowler');
+  assert.equal(bowler.runsConceded, 6);
+  assert.equal(bowler.legalBalls, 2);
+  assert.equal(bowler.economy, 18);
+  assert.equal(result.wagonWheel.available, false);
+  assert.match(result.wagonWheel.reason, /coordinates/i);
+});

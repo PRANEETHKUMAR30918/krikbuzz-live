@@ -33,6 +33,7 @@ import { TournamentSchedule } from './components/TournamentSchedule.jsx';
 import { UpcomingFixtures } from './components/UpcomingFixtures.jsx';
 import { FloatingLiveScore } from './components/FloatingLiveScore.jsx';
 import { PlayerComparison } from './components/PlayerComparison.jsx';
+import { MatchReplay } from './components/MatchReplay.jsx';
 
 export default function App() {
   const [matches, setMatches] = useState([]);
@@ -554,6 +555,7 @@ export default function App() {
               />
               <MatchMoments matchId={selectedMatchId} cycle={match?.cycle} lastSeq={match?.lastSeq} />
               <MatchTimeline matchId={selectedMatchId} cycle={match?.cycle} lastSeq={match?.lastSeq} />
+              <MatchReplay matchId={selectedMatchId} cycle={match?.cycle} lastSeq={match?.lastSeq} />
               {user?.role === 'admin' && <OperationsPanel matchId={selectedMatchId} />}
 
               {inningsSummaries.length > 0 && (
