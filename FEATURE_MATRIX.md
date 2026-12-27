@@ -47,3 +47,16 @@ This matrix maps the product's highest-value capabilities to the implementation 
 ## Recent scoring-engine hardening
 
 The latest scoring work additionally covers wide-ball stumpings and hit-wicket dismissals, correct wide-run bowling figures, format-aware bowler quotas, non-fabricated catcher/keeper labels, and ball badges that preserve extra runs when a wicket falls. These changes are covered by unit/contract tests and are being verified by CI on the current `main` head.
+
+
+## Additional implemented capabilities (outside the 30-item evaluator list)
+
+| Capability | Current behaviour | Boundary / limitation |
+|---|---|---|
+| Player career profiles | `GET /api/players/:name/stats` aggregates recorded deliveries across stored match cycles. | Only data recorded by this application is represented; it is not an external cricket data feed. |
+| Fan prediction challenges | Match winner, player of the match and top-run-scorer challenges support one vote per account, admin settlement and a 10-point correct-answer leaderboard. | Points are awarded only after admin settlement; no external result provider is connected. |
+| Fantasy XI builder | Client UI supports an 11-player selection and captain/vice-captain assignment with illustrative scoring. | Selection is not persisted as a server-side entry or fantasy contest. |
+| Win-probability evaluation | Offline evaluator computes Brier score, expected calibration error and reliability bins from supplied samples. | It does not train or calibrate the live chase heuristic; the live estimate remains uncalibrated. |
+| PostgreSQL migration groundwork | DDL baseline, SQLite export, checksum-verified import, row-count checks and CI integration test. | The live application still uses SQLite; PostgreSQL is not a runtime adapter and horizontal multi-writer deployment is not ready. |
+| Browser and accessibility checks | Playwright smoke journeys across Chromium, Firefox and WebKit, with axe checks on selected screens. | This is not exhaustive cross-browser coverage or a full application-wide accessibility certification. |
+| Public demo | Local seeded simulator and container deployment instructions. | No permanent public demo URL is configured in this repository. |

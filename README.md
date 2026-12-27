@@ -42,6 +42,10 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **Match intelligence:** transparent deterministic chase-probability heuristic and next-over what-if scenarios, explicitly labelled uncalibrated.
 - **Fan polls:** persistent match polls with one vote per authenticated account and live WebSocket result updates.
 - **Fan achievements:** leaderboard badges for active participation, exact predictions, consistency and first place.
+- **Settled fan prediction challenges:** fans can submit one prediction per challenge for match winner, player of the match and top run-scorer; admins settle each challenge, correct entries earn 10 points, and a match-level leaderboard ranks settled predictions. Challenge settlement and leaderboard are separate from the over-by-over prediction leaderboard.
+- **Player career profiles:** `GET /api/players/:name/stats` aggregates recorded delivery history available in this application. It is not an external or comprehensive cricket statistics provider.
+- **Fantasy XI builder:** fans can select an XI and captain/vice-captain using players available in the match data. Teams are currently browser-session/local UI state, not server-persisted fantasy entries or a contest platform.
+- **Win-probability evaluation tooling:** the calibration evaluator reports Brier score, expected calibration error and reliability bins for supplied historical samples. It evaluates supplied predictions; it does not train or calibrate the live heuristic, which remains explicitly uncalibrated.
 - **Shareable moments:** boundary and wicket highlights derived from recorded deliveries, with native share / clipboard support.
 - **Over checkpoints:** immutable score snapshots are persisted at completed-over and innings boundaries for timeline hydration.
 - **Operations dashboard:** admin-only process, WebSocket delivery, replay and error counters, AI quality/latency aggregates, push configuration status and ball-sequence/database integrity checks.
@@ -154,9 +158,14 @@ The contract suite includes auth/role checks, prediction scoring and locking, ch
 | GET | `/api/matches/:id/leaderboard` | Prediction leaderboard and earned badges |
 | GET | `/api/matches/:id/intelligence` | Heuristic chase probability and what-if scenarios |
 | GET | `/api/matches/:id/poll` | Current-cycle fan poll and vote totals |
+| GET | `/api/matches/:id/polls` | All current-cycle fan prediction challenges and the signed-in user's entry |
+| POST | `/api/polls/:pollId/vote` | Submit `{ optionIndex }` for an active challenge (one entry per account) |
+| POST | `/api/admin/polls/:pollId/settle` | Admin-only settlement with `{ correctOptionIndex }`; awards 10 points for a correct entry |
+| GET | `/api/matches/:id/poll-leaderboard` | Leaderboard for settled fan prediction challenges |
 | POST | `/api/matches/:id/poll/vote` | Vote with `{ optionIndex }` (one vote per account) |
 | GET | `/api/matches/:id/moments` | Shareable boundaries and wicket moments |
 | GET | `/api/matches/:id/analytics` | Full-cycle delivery-derived charts and scoring aggregates |
+| GET | `/api/players/:name/stats` | Player career aggregates from deliveries recorded in this application |
 | GET | `/api/push/public-key` | Public VAPID key and background-push availability |
 | POST | `/api/push/subscribe` | Authenticated match-scoped browser push subscription |
 | DELETE | `/api/push/subscribe` | Remove the authenticated browser push subscription |
@@ -174,6 +183,14 @@ The contract suite includes auth/role checks, prediction scoring and locking, ch
 ## AI usage log
 
 AI assistance was used for architecture review, code review, implementation suggestions, documentation drafting and test planning. The project uses an optional remote LLM provider for match commentary, Ask the Match, innings summaries and secondary chat moderation. Deterministic cricket calculations, access control, prediction scoring, replay sequencing and fallback grounding are implemented in application code. Reviewers should verify the provider configuration and live model calls in the deployed environment; no API key is included in this repository.
+
+## Current implementation boundaries
+
+- **Database runtime:** the live server uses synchronous SQLite. PostgreSQL schema migration, SQLite export and a checksum-verified SQLite-to-PostgreSQL import utility are available as migration groundwork only; the application does not yet use PostgreSQL at runtime. The importer requires an already migrated, empty PostgreSQL database and refuses a non-empty target. Review [PostgreSQL migration status](docs/POSTGRESQL_MIGRATION_STATUS.md) before attempting a migration.
+- **Multi-instance deployment:** Redis handles event fan-out and selected distributed coordination, but shared PostgreSQL runtime persistence is not implemented. Run one application instance with SQLite.
+- **Fantasy teams:** XI selection is a client-side builder, not a persisted server-side fantasy contest.
+- **Probability:** the displayed chase estimate is a transparent heuristic. The calibration script evaluates supplied historical samples but does not fit or calibrate that heuristic.
+- **Fan challenge scoring:** challenge leaderboard points apply only after an administrator settles a challenge. They are distinct from over-by-over prediction points.
 
 ## Verification log
 
