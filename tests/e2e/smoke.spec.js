@@ -24,7 +24,8 @@ test('fan can sign in through the browser and see the authenticated state', asyn
 
   const dialog = page.getByRole('dialog', { name: 'Sign in to Krikbuzz Live' });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Use Fan Demo' }).click();
+  await dialog.getByLabel('Email').fill('fan@e2e.krikbuzz.test');
+  await dialog.getByLabel('Password').fill('e2e-fan-password-123');
   await dialog.locator('form').getByRole('button', { name: 'Log in' }).click();
 
   await expect(dialog).toBeHidden();
