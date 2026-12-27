@@ -39,6 +39,11 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
   const [correctionError, setCorrectionError] = useState('');
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const latestDelivery = useMemo(() => [...balls].sort((a, b) => Number(b.seq) - Number(a.seq))[0] || null, [balls]);
+  const selectedBowlerFigures = (scorecard?.bowling || []).find((entry) => entry.name === bowler);
+  const bowlerLegalBalls = Number(selectedBowlerFigures?.legalBalls || 0);
+  const bowlerQuotaBalls = Math.ceil(Number(match.maxOvers || 0) / 5) * 6;
+  const bowlerQuotaRemaining = Math.max(0, bowlerQuotaBalls - bowlerLegalBalls);
+  const formatQuotaOvers = (legalBalls) => `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
 
   useEffect(() => {
     setBatter(defaultStriker);
@@ -135,6 +140,9 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
             <select className={controlClass} value={bowler} onChange={(event) => setBowler(event.target.value)} required>
               {bowlingPlayers.map((player) => <option key={player} value={player}>{player}</option>)}
             </select>
+            <span className="block pt-1 font-normal text-slate-500">
+              Quota: {formatQuotaOvers(bowlerLegalBalls)} / {formatQuotaOvers(bowlerQuotaBalls)} overs · {bowlerQuotaRemaining} legal ball{bowlerQuotaRemaining === 1 ? '' : 's'} remaining
+            </span>
           </label>
         </div>
 
@@ -185,7 +193,7 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
           )}
         </div>
 
-        <button type="submit" disabled={busy || !batter || !nonStriker || !bowler || batter === nonStriker || (isWicket && !dismissedBatter)} className="w-full rounded-lg bg-emerald-500 px-3 py-2.5 text-xs font-extrabold text-pitch-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="submit" disabled={busy || !batter || !nonStriker || !bowler || batter === nonStriker || (isWicket && !dismissedBatter) || bowlerQuotaRemaining === 0} className="w-full rounded-lg bg-emerald-500 px-3 py-2.5 text-xs font-extrabold text-pitch-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">
           {busy ? 'Saving delivery…' : 'Record delivery'}
         </button>
       </form>
