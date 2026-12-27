@@ -320,6 +320,8 @@ test('security: match integrity report is admin-only and validates sequence cont
   });
   const fanDenied = await req('/api/admin/matches/demo/integrity', { token: fan.data.token });
   assert.equal(fanDenied.status, 403);
+  const fanAuditDenied = await req('/api/admin/matches/demo/score-audit', { token: fan.data.token });
+  assert.equal(fanAuditDenied.status, 403);
 
   const admin = await req('/api/auth/login', {
     method: 'POST',
@@ -331,6 +333,12 @@ test('security: match integrity report is admin-only and validates sequence cont
   assert.equal(result.data.sequenceContiguous, true);
   assert.equal(result.data.database, 'ok');
   assert.equal(result.data.healthy, true);
+
+  const audit = await req('/api/admin/matches/demo/score-audit', { token: admin.data.token });
+  assert.equal(audit.status, 200);
+  assert.equal(audit.data.status, 'consistent');
+  assert.equal(audit.data.deliveryCount, 0);
+  assert.equal(audit.data.totalChecks, 26);
 });
 
 test('fan poll: authenticated fan can vote once and live totals are returned', async () => {
