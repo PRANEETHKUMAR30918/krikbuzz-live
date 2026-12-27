@@ -143,10 +143,11 @@ export function AuthModal({ open, onClose, onLogin, onSignup }) {
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
           {mode === 'signup' && (
             <div>
-              <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+              <label htmlFor="auth-display-name" className="block text-[11px] font-semibold text-slate-300 mb-1">
                 Display Name
               </label>
               <input
+                id="auth-display-name"
                 type="text"
                 required
                 minLength={2}
@@ -159,7 +160,7 @@ export function AuthModal({ open, onClose, onLogin, onSignup }) {
           )}
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+            <label htmlFor="auth-email" className="block text-[11px] font-semibold text-slate-300 mb-1">
               Email
             </label>
             <input
@@ -173,7 +174,7 @@ export function AuthModal({ open, onClose, onLogin, onSignup }) {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+            <label htmlFor="auth-password" className="block text-[11px] font-semibold text-slate-300 mb-1">
               Password
             </label>
             <input
