@@ -5,6 +5,7 @@ import WebSocket from 'ws';
 import { startServer } from '../src/index.js';
 import { createWsHub } from '../src/wsHub.js';
 import { createPubSub } from '../src/pubsub.js';
+import { signToken } from '../src/auth.js';
 
 let ctx;
 
@@ -1113,18 +1114,16 @@ test('contract: authentication endpoints enforce an IP-based retry window', asyn
 
 
 test('delivery correction: admin-only, latest-ball guard, immutable audit, and recalculated score', async () => {
-  const fan = await req('/api/auth/signup', {
-    method: 'POST',
-    body: { email: 'correction-fan@test.com', password: 'password123', name: 'Correction Fan' },
-  });
-  const denied = await req('/api/admin/matches/rcb-mi/corrections', { token: fan.data.token });
-  assert.equal(denied.status, 403);
+  // Mint test tokens directly so this test does not consume the shared auth rate limit.
+  const fanUser = ctx.db.getUserByEmail('alice@test.com');
+  const adminUser = ctx.db.getUserByEmail(ctx.config.adminEmail);
+  assert.ok(fanUser);
+  assert.ok(adminUser);
+  const fanToken = signToken(fanUser, ctx.config);
+  const token = signToken(adminUser, ctx.config);
 
-  const admin = await req('/api/auth/login', {
-    method: 'POST',
-    body: { email: ctx.config.adminEmail, password: ctx.config.adminPassword },
-  });
-  const token = admin.data.token;
+  const denied = await req('/api/admin/matches/rcb-mi/corrections', { token: fanToken });
+  assert.equal(denied.status, 403);
 
   const first = await req('/api/matches/rcb-mi/simulate', {
     method: 'POST', token, body: { runs: 1 },
