@@ -1019,6 +1019,14 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
       return res.status(400).json({ error: 'count must be an integer between 1 and 12' });
     }
     const count = requestedCount;
+    if (count > 1 && (
+      body.isWicket === true || body.batter !== undefined ||
+      body.nonStriker !== undefined || body.dismissedBatter !== undefined
+    )) {
+      return res.status(400).json({
+        error: 'Multi-delivery batches cannot pin batter positions or repeat a wicket; submit those deliveries individually',
+      });
+    }
     if (body.bowler) {
       const bowlerLegalBalls = liveBalls.filter((ball) =>
         ball.innings === liveState.innings && ball.bowler === body.bowler && ball.isLegal
