@@ -37,21 +37,10 @@ import { PlayerComparison } from './components/PlayerComparison.jsx';
 import { MatchReplay } from './components/MatchReplay.jsx';
 
 export default function App() {
-  const [theme, setTheme] = useState(() => {
-    if (typeof window === 'undefined') return 'dark';
-    try {
-      const saved = window.localStorage.getItem('krikbuzz-theme');
-      return saved === 'light' || saved === 'dark' ? saved : 'dark';
-    } catch {
-      return 'dark';
-    }
-  });
-
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme = theme;
-    try { window.localStorage.setItem('krikbuzz-theme', theme); } catch { /* storage may be unavailable */ }
-  }, [theme]);
+    document.documentElement.dataset.theme = 'dark';
+    document.documentElement.style.colorScheme = 'dark';
+  }, []);
 
   const [matches, setMatches] = useState([]);
   const [selectedMatchId, setSelectedMatchId] = useState(() => {
