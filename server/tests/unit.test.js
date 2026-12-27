@@ -44,6 +44,10 @@ test('dismissal labels do not invent an unrecorded catcher or wicketkeeper', () 
     'st (keeper not recorded) b Bowler A'
   );
   assert.equal(
+    formatDismissal({ wicketType: 'hit wicket', bowler: 'Bowler A' }),
+    'hit wicket b Bowler A'
+  );
+  assert.equal(
     formatDismissal({ wicketType: 'run out', bowler: 'Bowler A' }),
     'run out'
   );
