@@ -52,7 +52,7 @@ test('score audit compares independent and canonical totals for both innings', (
 test('score audit returns a consistent empty report before the first delivery', () => {
   const audit = buildMatchScoreAudit(match, []);
   assert.equal(audit.status, 'consistent');
-  assert.equal(audit.totalChecks, 24);
-  assert.equal(audit.passedChecks, 24);
+  assert.equal(audit.totalChecks, 26);
+  assert.equal(audit.passedChecks, 26);
   assert.deepEqual(audit.failedChecks, []);
 });
