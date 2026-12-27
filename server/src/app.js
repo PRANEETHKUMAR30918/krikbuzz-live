@@ -842,6 +842,61 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     return res.json(result);
   });
 
+  // Admin-only delivery correction. Original values remain in an immutable audit trail.
+  app.get('/api/admin/matches/:id/corrections', requireAuth, requireRole('admin'), (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    return res.json({ matchId: match.id, cycle: match.cycle, corrections: db.getBallCorrections(match.id, match.cycle) });
+  });
+
+  app.post('/api/admin/matches/:id/deliveries/:ballId/correct', requireAuth, requireRole('admin'), async (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const body = req.body || {};
+    if (typeof body.reason !== 'string' || body.reason.trim().length < 5 || body.reason.trim().length > 300) return res.status(400).json({ error: 'reason must contain 5 to 300 characters' });
+    if (!Number.isInteger(body.runs) || body.runs < 0 || body.runs > 6) return res.status(400).json({ error: 'runs must be an integer between 0 and 6' });
+    const extraTypes = [null, 'wide', 'noball', 'bye', 'legbye'];
+    if (body.extraType !== undefined && !extraTypes.includes(body.extraType)) return res.status(400).json({ error: 'extraType must be wide, noball, bye, or legbye' });
+    if (typeof body.isWicket !== 'boolean') return res.status(400).json({ error: 'isWicket must be a boolean' });
+    const wicketTypes = ['bowled', 'caught', 'lbw', 'stumped', 'run out'];
+    if (body.isWicket && !wicketTypes.includes(body.wicketType)) return res.status(400).json({ error: 'A supported wicketType is required for a wicket' });
+    if (body.isWicket && body.extraType) return res.status(400).json({ error: 'This correction workflow does not combine wickets with extras' });
+    if (body.extraType && body.extraType !== 'noball' && body.runs < 1) return res.status(400).json({ error: 'Wide, bye, and leg-bye deliveries must carry at least one run' });
+    const deliveries = db.getCycleBalls(match.id, match.cycle);
+    const existing = deliveries.find((ball) => ball.id === req.params.ballId);
+    if (!existing) return res.status(404).json({ error: 'Delivery not found in the active match cycle' });
+    const state = computeMatchState(match, deliveries);
+    const inningsState = existing.innings === 1 ? state.innings1 : state.innings2;
+    if (inningsState.isComplete || match.status === 'completed') return res.status(409).json({ error: 'Completed innings or matches cannot be corrected through the live scorer' });
+    const dismissedBatter = body.isWicket ? (body.dismissedBatter || existing.batter) : null;
+    if (body.isWicket && ![existing.batter, existing.nonStriker].includes(dismissedBatter)) return res.status(400).json({ error: 'dismissedBatter must be the striker or non-striker recorded on this delivery' });
+    if (body.isWicket && dismissedBatter === existing.nonStriker && body.wicketType !== 'run out') return res.status(400).json({ error: 'Only a run out can dismiss the non-striker in this workflow' });
+    const extraType = body.extraType || null;
+    const patch = {
+      isLegal: !['wide', 'noball'].includes(extraType),
+      extraType,
+      batterRuns: ['wide', 'bye', 'legbye'].includes(extraType) ? 0 : (body.isWicket ? 0 : body.runs),
+      extras: extraType === 'noball' ? 1 : (extraType ? body.runs : 0),
+      totalRuns: extraType === 'noball' ? body.runs + 1 : (extraType ? body.runs : (body.isWicket ? 0 : body.runs)),
+      isWicket: body.isWicket,
+      wicketType: body.isWicket ? body.wicketType : null,
+      dismissedBatter,
+      commentary: typeof body.commentary === 'string' ? body.commentary.trim().slice(0, 500) : 'Scoring correction: ' + body.reason.trim(),
+    };
+    try {
+      const result = db.correctLatestBall({ matchId: match.id, cycle: match.cycle, ballId: existing.id, patch, actorId: req.user.id, reason: body.reason.trim() });
+      const updatedMatch = db.getMatch(match.id);
+      const correctedDeliveries = db.getCycleBalls(match.id, match.cycle);
+      const correctedState = computeMatchState(updatedMatch, correctedDeliveries);
+      const event = { type: 'score_correction', matchId: match.id, cycle: match.cycle, seq: result.ball.seq, ball: result.ball, matchState: correctedState, correction: result.correction };
+      await wsHub.broadcast(event);
+      return res.json({ ...event, audit: 'immutable' });
+    } catch (error) {
+      const conflicts = { DELIVERY_NOT_FOUND: 'Delivery not found', ONLY_LATEST_DELIVERY_CAN_BE_CORRECTED: 'Only the latest delivery in the active cycle can be corrected', SETTLED_PREDICTIONS_PREVENT_CORRECTION: 'This over has settled fan predictions and cannot be corrected' };
+      if (conflicts[error.message]) return res.status(409).json({ error: conflicts[error.message] });
+      throw error;
+    }
+  });
   // -------------------------------------------------------
   // Admin-Only Simulator Control (M1 & Contract)
   // -------------------------------------------------------
