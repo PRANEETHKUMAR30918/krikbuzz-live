@@ -536,7 +536,8 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
     method: 'POST',
     token: adminToken,
     body: {
-      runs: 0,
+      runs: 2,
+      extraType: 'noball',
       isWicket: true,
       wicketType: 'run out',
       dismissedBatter: 'Phil Salt',
@@ -548,6 +549,20 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
   assert.equal(runOut.status, 201);
   assert.equal(runOut.data.ball.isWicket, true);
   assert.equal(runOut.data.ball.dismissedBatter, 'Phil Salt');
+  assert.equal(runOut.data.ball.extraType, 'noball');
+  assert.equal(runOut.data.ball.isLegal, false);
+  assert.equal(runOut.data.ball.batterRuns, 2);
+  assert.equal(runOut.data.ball.totalRuns, 3);
+
+  const illegalExtraDismissal = await req('/api/matches/rcb-mi/simulate', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      runs: 1, extraType: 'noball', isWicket: true, wicketType: 'caught',
+      batter: 'Virat Kohli', nonStriker: 'Faf du Plessis', bowler: 'Jasprit Bumrah',
+    },
+  });
+  assert.equal(illegalExtraDismissal.status, 400);
 
   const dismissedPlayer = await req('/api/matches/rcb-mi/simulate', {
     method: 'POST',
