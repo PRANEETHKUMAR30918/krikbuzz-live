@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
 import { api } from '../api.js';
-import { PlayerComparison } from './PlayerComparison.jsx';
-import { FantasyTeamBuilder } from './FantasyTeamBuilder.jsx';
 
 
 function PlayerCareerRow({ player }) {
@@ -212,8 +210,6 @@ export function MatchAnalytics({ analytics, balls = [], match }) {
           </svg>
         ) : <p className="text-xs text-amber-300" role="status">{data.pitchMap?.reason || 'No scorer-entered pitch landing coordinates are available yet.'}</p>}
       </ChartFrame>
-      <FantasyTeamBuilder match={match} analytics={data} />
-      <PlayerComparison match={match} />
       <ChartFrame title="Partnership analysis" description="Stands calculated from the complete innings delivery stream">
         {partnerships.length ? (
           <div className="space-y-2">{partnerships.map((p) => <div key={p.key} className="flex items-center justify-between gap-3 border-b border-slate-800 pb-2 text-xs"><span className="text-slate-300">Innings {p.innings} · {p.batterNames?.join(' & ') || 'Batting stand'}</span><strong className="text-emerald-300">{p.runs} runs · {p.balls} legal balls</strong></div>)}</div>

@@ -75,11 +75,14 @@ test('theme toggle switches between light and dark and persists after reload', a
 });
 
 test('match centre has no critical or serious WCAG violations in light theme', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   const toggle = page.getByRole('button', { name: 'Switch to light mode' });
   await toggle.click();
   await page.goto('/?page=match&match=demo');
   await expect(page.getByRole('navigation', { name: 'Match centre navigation' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Fantasy XI builder' })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Player comparison' })).toHaveCount(1);
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   await testInfo.attach('axe-match-centre-light', { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
   const blocking = results.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact));
