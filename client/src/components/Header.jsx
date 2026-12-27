@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, BellOff, LogOut, Radio, Shield, User, WifiOff, RefreshCw, Volume2, VolumeX, Sun, Moon } from 'lucide-react';
+import { Bell, BellOff, LogOut, Radio, Shield, User, WifiOff, RefreshCw, Volume2, VolumeX } from 'lucide-react';
 
 export function Header({
   matches,
@@ -16,8 +16,6 @@ export function Header({
   onToggleNotif,
   soundEnabled = false,
   onToggleSound,
-  theme = 'dark',
-  onToggleTheme,
 }) {
   const statusMeta = {
     live: {
@@ -97,17 +95,6 @@ export function Header({
 
         {/* Right controls */}
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            aria-pressed={theme === 'light'}
-            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="rounded-lg border border-slate-800 bg-pitch-900 p-1.5 text-slate-400 transition hover:text-white"
-          >
-            {theme === 'dark' ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
-          </button>
-
           <span
             role="status"
             aria-live="polite"
