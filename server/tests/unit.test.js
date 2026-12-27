@@ -25,6 +25,7 @@ import {
   generateRuleCommentary,
   answerQuestionGrounded,
   verifyNumericGrounding,
+  validateCommentaryCandidate,
   createAIService,
 } from '../src/ai.js';
 
