@@ -174,6 +174,32 @@ test('computeInningsScorecard handles wides, noballs, byes, wickets properly', (
   assert.equal(sc.batting[0].out, true);
 });
 
+test('wide stumpings count as bowler wickets while run-outs do not', () => {
+  const scorecard = computeInningsScorecard([
+    {
+      seq: 1, innings: 1, over: 1, ballInOver: 1, isLegal: false,
+      extraType: 'wide', batterRuns: 0, extras: 2, totalRuns: 2,
+      isWicket: true, wicketType: 'stumped', dismissedBatter: 'Batter A',
+      batter: 'Batter A', nonStriker: 'Batter B', bowler: 'Bowler A',
+    },
+    {
+      seq: 2, innings: 1, over: 1, ballInOver: 1, isLegal: false,
+      extraType: 'noball', batterRuns: 0, extras: 1, totalRuns: 1,
+      isWicket: true, wicketType: 'run out', dismissedBatter: 'Batter B',
+      batter: 'Batter A', nonStriker: 'Batter B', bowler: 'Bowler A',
+    },
+  ], 5, null);
+
+  assert.equal(scorecard.wickets, 2);
+  assert.equal(scorecard.extras.wides, 2);
+  assert.equal(scorecard.extras.noballs, 1);
+  assert.equal(scorecard.bowling[0].wides, 2);
+  assert.equal(scorecard.bowling[0].noballs, 1);
+  assert.equal(scorecard.bowling[0].wickets, 1);
+  assert.equal(scorecard.bowling[0].runs, 3);
+  assert.equal(scorecard.batting.find((b) => b.name === 'Batter A').runs, 0);
+});
+
 test('bowling figures count all wide runs, not merely wide deliveries', () => {
   const scorecard = computeInningsScorecard([
     {
