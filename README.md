@@ -185,12 +185,6 @@ The contract suite includes auth/role checks, prediction scoring and locking, fa
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the component diagram, database model, replay sequence and scaling trade-offs. The most important design decision is that the live score is derived from persisted ball records, while optional integrations never sit on the critical path for publishing a delivery.
 
 
-## AI grounding and independent scoring audit
-
-Ask the Match may use a configured LLM to normalize unfamiliar wording, but model-generated answers are never trusted: normalized wording must preserve numeric and player references and pass the deterministic match-facts resolver. Commentary candidates are checked for unsupported numbers, unrelated known players, wicket claims and boundary claims; rejected candidates fall back to deterministic commentary.
-
-The independent delivery aggregator at `server/src/independentScorer.js` recalculates score totals, wickets, legal balls, extras, boundaries and bowler figures without calling production scorecard helpers. Its audit suite compares both implementations across 500 generated innings. This is a consistency audit, not proof that every cricket-law edge case has been certified.
-
 ### Optional win-probability calibration
 
 The default chase estimate remains a transparent heuristic. A calibrated curve is only loaded when `WIN_PROBABILITY_CALIBRATION_FILE` points to an artifact produced from real completed-match observations. The Cricsheet dataset builder samples the current heuristic once per completed over in real second innings and labels it against the actual result. The training script requires at least 500 observations across 20 distinct match IDs, assigns whole matches to train/holdout partitions, and reports Brier score and expected calibration error on the untouched holdout:
