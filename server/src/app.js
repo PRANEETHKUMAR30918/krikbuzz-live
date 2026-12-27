@@ -849,6 +849,13 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     return res.json({ matchId: match.id, cycle: match.cycle, corrections: db.getBallCorrections(match.id, match.cycle) });
   });
 
+  app.get('/api/admin/matches/:id/correction-analytics', requireAuth, requireRole('admin'), (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const deliveries = db.getCycleBalls(match.id, match.cycle);
+    return res.json(db.getBallCorrectionAnalytics(match.id, match.cycle, deliveries.length));
+  });
+
   app.post('/api/admin/matches/:id/deliveries/:ballId/correct', requireAuth, requireRole('admin'), async (req, res) => {
     const match = db.getMatch(req.params.id);
     if (!match) return res.status(404).json({ error: 'Match not found' });
