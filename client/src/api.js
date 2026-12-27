@@ -95,7 +95,13 @@ export const api = {
   getMoments: (id) => request(`/api/matches/${encodeURIComponent(id)}/moments`),
   getAnalytics: (id) => request(`/api/matches/${encodeURIComponent(id)}/analytics`),
   getSnapshots: (id) => request(`/api/matches/${encodeURIComponent(id)}/snapshots`),
-  getMatchBootstrap: (id) => request(`/api/matches/${encodeURIComponent(id)}/bootstrap`),
+  getMatchBootstrap: (id, recent = null) => request(`/api/matches/${encodeURIComponent(id)}/bootstrap${recent == null ? '' : `?recent=${encodeURIComponent(recent)}`}`),
+  getBallsBefore: (id, before, limit = 120) => {
+    if (!Number.isSafeInteger(before) || before < 1) throw new RangeError('before must be a positive safe integer');
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 5000) throw new RangeError('limit must be between 1 and 5000');
+    const query = new URLSearchParams({ before: String(before), limit: String(limit) });
+    return request(`/api/matches/${encodeURIComponent(id)}/balls?${query.toString()}`);
+  },
   getBallsSince: (id, since = 0) => {
     if (!Number.isSafeInteger(since) || since < 0) {
       throw new RangeError('since must be a non-negative safe integer');
