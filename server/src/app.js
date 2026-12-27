@@ -89,6 +89,15 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     res.json({ status: 'ok' });
   });
 
+  // Reports provider configuration only; it never exposes API credentials.
+  app.get('/api/ai/status', (_req, res) => {
+    return res.json({
+      provider: aiService.provider,
+      remoteConfigured: Boolean(aiService.hasRemoteLLM),
+      verification: 'configuration-only; successful provider calls are tracked separately',
+    });
+  });
+
   // Provider scores remain separate from the demo ledger: this source does not
   // guarantee a complete, ordered ball-by-ball delivery stream.
   app.get('/api/cricket/live', async (_req, res) => {

@@ -180,6 +180,10 @@ The contract suite includes auth/role checks, prediction scoring and locking, fa
 | POST | `/api/matches/:id/ask` | Ask `{ question }`; returns an answer |
 | POST | `/api/matches/:id/simulate` | Admin-only delivery entry, manual player selection, and match controls (pause/resume/new cycle) |
 
+## AI provider configuration
+
+Production startup requires one remote provider key (GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY). Configure the secret in the hosting provider, never in Git. The public GET /api/ai/status endpoint reports the selected provider and whether a remote key is configured; it does not expose credentials and does not claim that an external request has succeeded. Admin operations include provider request metrics. Verify a real commentary request after deployment.
+
 ## AI usage log
 
 AI assistance was used for architecture review, code review, implementation suggestions, documentation drafting and test planning. The project uses an optional remote LLM provider for match commentary, Ask the Match, innings summaries and secondary chat moderation. Deterministic cricket calculations, access control, prediction scoring, replay sequencing and fallback grounding are implemented in application code. Reviewers should verify the provider configuration and live model calls in the deployed environment; no API key is included in this repository.
