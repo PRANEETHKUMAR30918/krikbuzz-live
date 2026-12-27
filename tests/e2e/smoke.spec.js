@@ -96,3 +96,83 @@ test('match centre remains within common phone and tablet viewport widths', asyn
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
+
+
+async function openSignIn(page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sign in to Krikbuzz Live' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function signInAsDemoFan(page) {
+  const dialog = await openSignIn(page);
+  await dialog.getByRole('button', { name: 'Continue as Demo Fan' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+}
+
+async function openFanChat(page) {
+  await page.goto('/?page=match&match=demo');
+  await expect(page.getByRole('navigation', { name: 'Match centre navigation' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  await expect(page.getByRole('log', { name: 'Fan chat messages' })).toBeVisible();
+}
+
+test('fan can create an account through the browser signup flow', async ({ page }, testInfo) => {
+  const dialog = await openSignIn(page);
+  await dialog.getByRole('button', { name: 'Sign up' }).click();
+  await dialog.getByLabel('Display Name').fill('Browser Signup Fan');
+  await dialog.getByLabel('Email').fill(`signup-${Date.now()}-${testInfo.workerIndex}@e2e.krikbuzz.test`);
+  await dialog.getByLabel('Password').fill('browser-signup-password-123');
+  await dialog.getByRole('button', { name: 'Create account' }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Browser Signup Fan')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+});
+
+test('Demo Fan button authenticates the browser and restores the session after reload', async ({ page }) => {
+  await signInAsDemoFan(page);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+});
+
+test('signed-in fan can send chat and retrieve the message after a reload', async ({ page }) => {
+  await signInAsDemoFan(page);
+  await openFanChat(page);
+
+  const message = `Browser chat check ${Date.now()}`;
+  await page.getByRole('textbox', { name: 'Chat message' }).fill(message);
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByRole('log', { name: 'Fan chat messages' })).toContainText(message);
+
+  await page.reload();
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  await expect(page.getByRole('log', { name: 'Fan chat messages' })).toContainText(message);
+});
+
+test('chat message is delivered live to a second signed-in browser', async ({ browser }) => {
+  const firstContext = await browser.newContext();
+  const secondContext = await browser.newContext();
+  const firstPage = await firstContext.newPage();
+  const secondPage = await secondContext.newPage();
+
+  try {
+    await signInAsDemoFan(firstPage);
+    await signInAsDemoFan(secondPage);
+    await openFanChat(firstPage);
+    await openFanChat(secondPage);
+
+    const message = `Realtime browser chat ${Date.now()}`;
+    await firstPage.getByRole('textbox', { name: 'Chat message' }).fill(message);
+    await firstPage.getByRole('button', { name: 'Send message' }).click();
+
+    await expect(firstPage.getByRole('log', { name: 'Fan chat messages' })).toContainText(message);
+    await expect(secondPage.getByRole('log', { name: 'Fan chat messages' })).toContainText(message, { timeout: 10_000 });
+  } finally {
+    await firstContext.close();
+    await secondContext.close();
+  }
+});
