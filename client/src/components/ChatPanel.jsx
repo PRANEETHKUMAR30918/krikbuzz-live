@@ -27,7 +27,7 @@ export function ChatPanel({ messages, user, onSendChat, onOpenAuth }) {
       setText('');
     } catch (err) {
       if (err.status === 422) {
-        setError(`Blocked by AI moderation: ${err.message}`);
+        setError(`Blocked by community guidelines: ${err.message}`);
       } else if (err.status === 429) {
         setError(err.message || 'Slow down! Max 5 messages per 10 seconds.');
       } else {
@@ -49,7 +49,7 @@ export function ChatPanel({ messages, user, onSendChat, onOpenAuth }) {
         </div>
         <span className="inline-flex items-center gap-1 text-[10px] text-slate-400">
           <ShieldCheck className="h-3 w-3 text-sky-400" aria-hidden="true" />
-          AI moderated · 5/10s
+          Community rules · 5/10s
         </span>
       </div>
 
