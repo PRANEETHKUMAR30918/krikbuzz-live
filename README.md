@@ -97,6 +97,17 @@ These credentials are for local development only. Production deployments use the
 
 Copy `.env.example` to `.env` to override local demo credentials and configure optional integrations. For background wicket push, generate a VAPID pair with `node server/scripts/generate-vapid-keys.js` and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and a `VAPID_SUBJECT` (a mailto or HTTPS contact). Keep the private key secret. Push subscriptions are tied to the signed-in user and selected match. The app must be served over HTTPS for browser push. In production, the server validates the effective configuration: a unique 32+ character `JWT_SECRET`, valid admin/fan emails, distinct passwords of at least 12 characters, and exact non-wildcard HTTP(S) `CORS_ORIGIN` values. Do not commit `.env` or API keys.
 
+## Gemini API integration
+
+Krikbuzz supports Google's Gemini Developer API for AI-generated ball commentary, innings summaries, cricket-question wording normalization, and an additional live-chat moderation check. The Gemini key is used only by the backend. Deterministic, data-grounded logic remains the fallback if no provider is configured or Gemini is unavailable.
+
+1. Create an API key in [Google AI Studio](https://aistudio.google.com/apikey).
+2. For local development, add `GEMINI_API_KEY=your-key` to the private root `.env` file. Keep `GEMINI_MODEL=gemini-3.8-flash` unless you intentionally select another model available to your API project.
+3. For Render, add `GEMINI_API_KEY` and `GEMINI_MODEL` under the service's **Environment** settings. Do not add the key to frontend/Vite variables, source code, or Git.
+4. Redeploy/restart the backend. Check `GET /api/ai/status` for the selected provider and model; this endpoint reports configuration only, not a successful API call. Admin operations metrics record remote requests, failures, and fallback counts.
+
+If the key is absent, Krikbuzz continues using grounded local commentary, summaries, question handling, and rule-based moderation. Gemini is an enhancement, not a startup requirement. Never paste API keys into issue reports, chat messages, screenshots, or commit history.
+
 ## Container deployment
 
 The repository includes a multi-stage, non-root Docker image and a single-instance Compose deployment. The current SQLite persistence layer is intentionally run as **one application instance**; do not scale this Compose service horizontally.
