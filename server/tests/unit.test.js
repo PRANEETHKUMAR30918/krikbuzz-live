@@ -7,6 +7,7 @@ import {
   calcRunRate,
   computeInningsScorecard,
   computeMatchState,
+  formatDismissal,
   buildMatchFacts,
 } from '../src/cricket.js';
 import {
@@ -31,6 +32,21 @@ test('bowler quota is one fifth of innings overs, rounded up', () => {
   assert.equal(maxBowlerLegalBalls(20), 24);
   assert.equal(maxBowlerLegalBalls(50), 60);
   assert.throws(() => maxBowlerLegalBalls(0), RangeError);
+});
+
+test('dismissal labels do not invent an unrecorded catcher or wicketkeeper', () => {
+  assert.equal(
+    formatDismissal({ wicketType: 'caught', bowler: 'Bowler A' }),
+    'c (fielder not recorded) b Bowler A'
+  );
+  assert.equal(
+    formatDismissal({ wicketType: 'stumped', bowler: 'Bowler A' }),
+    'st (keeper not recorded) b Bowler A'
+  );
+  assert.equal(
+    formatDismissal({ wicketType: 'run out', bowler: 'Bowler A' }),
+    'run out'
+  );
 });
 
 test('formatOvers counts legal balls only', () => {
