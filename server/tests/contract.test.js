@@ -804,6 +804,26 @@ test('contract: GET /api/matches/:id/balls?since=<seq> and Ask the Match groundi
   assert.ok(secondPage.data.balls.every((ball) => ball.seq > firstPage.data.nextCursor));
   assert.equal(new Set([...firstPage.data.balls, ...secondPage.data.balls].map((ball) => ball.seq)).size, 6);
 
+  for (const recent of ['0', '501', 'abc', '1.5']) {
+    const invalid = await req(`/api/matches/demo/bootstrap?recent=${encodeURIComponent(recent)}`);
+    assert.equal(invalid.status, 400);
+  }
+  const recentBootstrap = await req('/api/matches/demo/bootstrap?recent=3');
+  assert.equal(recentBootstrap.status, 200);
+  assert.equal(recentBootstrap.data.balls.length, 3);
+  assert.equal(recentBootstrap.data.hasOlderBalls, true);
+  assert.ok(recentBootstrap.data.balls[0].seq > recentBootstrap.data.balls[1].seq);
+  const oldestRecentSeq = recentBootstrap.data.balls[2].seq;
+  const olderPage = await req(`/api/matches/demo/balls?before=${oldestRecentSeq}&limit=3`);
+  assert.equal(olderPage.status, 200);
+  assert.equal(olderPage.data.direction, 'older');
+  assert.ok(olderPage.data.balls.every((ball) => ball.seq < oldestRecentSeq));
+  assert.ok(olderPage.data.balls[0].seq > olderPage.data.balls[1].seq);
+  const missingOlderLimit = await req(`/api/matches/demo/balls?before=${oldestRecentSeq}`);
+  assert.equal(missingOlderLimit.status, 400);
+  const mixedCursors = await req(`/api/matches/demo/balls?since=0&before=${oldestRecentSeq}&limit=3`);
+  assert.equal(mixedCursors.status, 400);
+
   const ballsAfter5 = await req('/api/matches/demo/balls?since=5');
   assert.equal(ballsAfter5.status, 200);
   assert.ok(ballsAfter5.data.balls.length > 0);
