@@ -627,3 +627,17 @@ test('Redis chat rate limits are atomic and shared across independent app instan
     await Promise.all([a.close(), b.close()]);
   }
 });
+
+
+test('demo simulator interval is bounded to the challenge three-second maximum', () => {
+  assert.equal(loadConfig({ simulatorIntervalMs: 2000 }).simulatorIntervalMs, 2000);
+  assert.equal(loadConfig({ simulatorIntervalMs: 3000 }).simulatorIntervalMs, 3000);
+  assert.throws(
+    () => loadConfig({ simulatorIntervalMs: 3001 }),
+    /SIMULATOR_INTERVAL_MS must be an integer between 500 and 3000/
+  );
+  assert.throws(
+    () => loadConfig({ simulatorIntervalMs: 499 }),
+    /SIMULATOR_INTERVAL_MS must be an integer between 500 and 3000/
+  );
+});
