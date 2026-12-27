@@ -262,12 +262,15 @@ export function createSimulator({ db, wsHub, aiService, config, pushService, pub
     const activeInnings = state.innings;
     const inningsBalls = cycleBalls.filter((b) => b.innings === activeInnings);
     const activeScorecard = activeInnings === 2 ? state.innings2 : state.innings1;
-    const { striker, nonStriker, bowler } = getLineupState(
+    const lineup = getLineupState(
       state.battingTeam,
       state.bowlingTeam,
       activeScorecard,
       inningsBalls
     );
+    const striker = overrides.batter || lineup.striker;
+    const nonStriker = overrides.nonStriker || lineup.nonStriker;
+    const bowler = overrides.bowler || lineup.bowler;
 
     const delivery = rollDelivery(overrides);
     const overNumber = Math.floor(activeScorecard.legalBalls / 6) + 1;
@@ -286,7 +289,7 @@ export function createSimulator({ db, wsHub, aiService, config, pushService, pub
       batter: striker,
       bowler,
       ...delivery,
-      dismissedBatter: delivery.isWicket ? striker : null,
+      dismissedBatter: delivery.isWicket ? (overrides.dismissedBatter || striker) : null,
     };
 
     const instantCommentary = generateRuleCommentary(previewBall, previewScore);
@@ -305,7 +308,7 @@ export function createSimulator({ db, wsHub, aiService, config, pushService, pub
       totalRuns: delivery.totalRuns,
       isWicket: delivery.isWicket,
       wicketType: delivery.wicketType,
-      dismissedBatter: delivery.isWicket ? striker : null,
+      dismissedBatter: delivery.isWicket ? (overrides.dismissedBatter || striker) : null,
       batter: striker,
       nonStriker,
       bowler,
