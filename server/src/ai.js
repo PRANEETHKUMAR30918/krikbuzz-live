@@ -456,6 +456,25 @@ export function validateCommentaryCandidate(candidate, ball, scorecard) {
   if (Boolean(ball.isWicket) !== wicketClaim) return { valid: false, reason: 'wicket-claim-mismatch' };
   if (/\b(six|sixer)\b/.test(lower) && Number(ball.batterRuns) !== 6) return { valid: false, reason: 'false-six-claim' };
   if (/\b(four|boundary)\b/.test(lower) && ![4,6].includes(Number(ball.batterRuns))) return { valid: false, reason: 'false-boundary-claim' };
+
+  // Numeric grounding alone misses number words ("a single", "two runs").
+  // Validate common run-outcome language against this delivery as well.
+  const expectedRuns = ['bye', 'legbye'].includes(ball.extraType)
+    ? Number(ball.totalRuns)
+    : Number(ball.batterRuns);
+  const wordRunClaims = [
+    { pattern: /\b(single|one run)\b/, values: [1], reason: 'false-single-claim' },
+    { pattern: /\b(two runs?|double)\b/, values: [2], reason: 'false-two-run-claim' },
+    { pattern: /\b(three runs?|triple)\b/, values: [3], reason: 'false-three-run-claim' },
+    { pattern: /\b(four|boundary)\b/, values: [4, 6], reason: 'false-boundary-claim' },
+    { pattern: /\b(six|sixer)\b/, values: [6], reason: 'false-six-claim' },
+    { pattern: /\b(dot ball|dot delivery|no run|scoreless)\b/, values: [0], reason: 'false-dot-claim' },
+  ];
+  for (const claim of wordRunClaims) {
+    if (claim.pattern.test(lower) && !claim.values.includes(expectedRuns)) {
+      return { valid: false, reason: claim.reason };
+    }
+  }
   return { valid: true };
 }
 function sameNumericReferences(a, b) {
