@@ -36,6 +36,9 @@ export function loadConfig(overrides = {}) {
     simulatorIntervalMs: Number(process.env.SIMULATOR_INTERVAL_MS || 2000),
     demoOvers: Number(process.env.DEMO_OVERS || 5),
     redisUrl: process.env.REDIS_URL || '',
+    redisRequired: process.env.REDIS_REQUIRED === 'true',
+    requirePersistentDb: process.env.REQUIRE_PERSISTENT_DB === 'true',
+    persistentDataDir: process.env.PERSISTENT_DATA_DIR || '',
     corsOrigin: process.env.CORS_ORIGIN || '*',
     chatRateLimitMax: Number(process.env.CHAT_RATE_LIMIT_MAX || 5),
     chatRateLimitWindowMs: Number(process.env.CHAT_RATE_LIMIT_WINDOW_MS || 10000),
@@ -87,8 +90,23 @@ export function loadConfig(overrides = {}) {
     }
   }
 
+  if (config.redisRequired && !config.redisUrl) {
+    throw new Error('REDIS_REQUIRED=true requires REDIS_URL; refusing process-local pub/sub.');
+  }
+
+  if (config.requirePersistentDb) {
+    if (!config.persistentDataDir) {
+      throw new Error('PERSISTENT_DATA_DIR is required when REQUIRE_PERSISTENT_DB=true.');
+    }
+    const persistentRoot = path.resolve(config.persistentDataDir);
+    const relativeDbPath = path.relative(persistentRoot, config.dbPath);
+    if (!path.isAbsolute(config.dbPath) || relativeDbPath.startsWith('..') || path.isAbsolute(relativeDbPath) || config.dbPath === ':memory:') {
+      throw new Error(`DB_PATH must be located inside PERSISTENT_DATA_DIR (${persistentRoot}) when REQUIRE_PERSISTENT_DB=true.`);
+    }
+  }
+
   if (config.nodeEnv === 'production') {
-    const missing = [];
+    const missing = []
     const validEmail = (value) =>
       typeof value === 'string' &&
       value.length <= 254 &&
