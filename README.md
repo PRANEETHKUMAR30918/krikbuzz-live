@@ -46,7 +46,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **Over checkpoints:** immutable score snapshots are persisted at completed-over and innings boundaries for timeline hydration.
 - **Operations dashboard:** admin-only process, WebSocket delivery, replay and error counters, AI quality/latency aggregates, push configuration status and ball-sequence/database integrity checks.
 
-**Scaling note:** Redis now provides cross-instance WebSocket fan-out, atomic chat and authentication rate limits, and a renewable single-leader lease for the demo simulator. SQLite is still local to each application process, so this is not yet a safe multi-instance production deployment. Shared persistence (for example PostgreSQL), migration tooling, backup/restore procedures and a deployment-level smoke test are still required before horizontal scale-out. See [ARCHITECTURE.md](ARCHITECTURE.md).
+**Scaling note:** Redis now provides cross-instance WebSocket fan-out, atomic chat and authentication rate limits, and a renewable single-leader lease for the demo simulator. SQLite is still local to each application process, so this is not yet a safe multi-instance production deployment. Shared persistence (for example PostgreSQL), migration tooling, backup/restore procedures and a deployment-level smoke test are still required before horizontal scale-out. See [ARCHITECTURE.md](ARCHITECTURE.md) and the [30-feature evaluator matrix](FEATURE_MATRIX.md).
 
 ## Requirements
 
