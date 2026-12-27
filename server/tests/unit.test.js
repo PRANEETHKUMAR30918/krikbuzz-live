@@ -516,10 +516,17 @@ test('production configuration validates effective values, not only process envi
     () => loadConfig({ ...safeProduction, adminEmail: 'not-an-email' }),
     /Unsafe production configuration/
   );
-  assert.throws(
-    () => loadConfig({ ...safeProduction, geminiApiKey: '', aiProvider: 'grounded-local' }),
-    /AI provider API key/
-  );
+  // Remote AI is optional in production: grounded-local must remain valid
+  // so deterministic commentary and moderation work without a provider key.
+  const localOnlyConfig = loadConfig({
+    ...safeProduction,
+    geminiApiKey: '',
+    groqApiKey: '',
+    openrouterApiKey: '',
+    openaiApiKey: '',
+    aiProvider: 'grounded-local',
+  });
+  assert.equal(localOnlyConfig.aiProvider, 'grounded-local');
 });
 
 test('configuration derives AI provider from final override values', () => {
