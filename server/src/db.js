@@ -785,6 +785,48 @@ export function createDatabase(config) {
       }));
     },
 
+    getBallCorrectionAnalytics(matchId, cycle, deliveryCount) {
+      const rows = db.prepare(
+        'SELECT before_json, after_json FROM ball_corrections WHERE match_id = ? AND cycle = ?'
+      ).all(matchId, cycle);
+      const categories = { scoring: 0, extras: 0, wicket: 0, participants: 0, other: 0 };
+      const changed = (before, after, keys) => keys.some((key) => before[key] !== after[key]);
+      for (const row of rows) {
+        const before = JSON.parse(row.before_json);
+        const after = JSON.parse(row.after_json);
+        let classified = false;
+        if (changed(before, after, ['batterRuns', 'totalRuns'])) {
+          categories.scoring += 1;
+          classified = true;
+        }
+        if (changed(before, after, ['extras', 'extraType', 'isLegal'])) {
+          categories.extras += 1;
+          classified = true;
+        }
+        if (changed(before, after, ['isWicket', 'wicketType', 'dismissedBatter'])) {
+          categories.wicket += 1;
+          classified = true;
+        }
+        if (changed(before, after, ['batter', 'nonStriker', 'bowler'])) {
+          categories.participants += 1;
+          classified = true;
+        }
+        if (!classified) categories.other += 1;
+      }
+      const total = rows.length;
+      return {
+        matchId, cycle, totalCorrections: total,
+        correctedDeliveries: new Set(rows.map((row) => {
+          const before = JSON.parse(row.before_json);
+          return before.id || null;
+        })).size,
+        deliveryCount,
+        correctionsPer100Deliveries: deliveryCount > 0
+          ? Number(((total / deliveryCount) * 100).toFixed(2)) : 0,
+        categories,
+      };
+    },
+
     updateBallCommentary(ballId, commentary, aiGenerated = true) {
       const hasCorrection = db.prepare(
         'SELECT id FROM ball_corrections WHERE ball_id = ? LIMIT 1'
