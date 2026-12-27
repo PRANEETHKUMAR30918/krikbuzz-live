@@ -481,6 +481,16 @@ export default function App() {
                 isOfflineCached={isOfflineCached}
               />
 
+              <div className="flex justify-end">
+                <a
+                  href={`/api/matches/${encodeURIComponent(selectedMatchId)}/report.csv`}
+                  download
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-pitch-900 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/50 hover:text-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                >
+                  Download match report (CSV)
+                </a>
+              </div>
+
               {user?.role === 'admin' && match && (
                 <AdminControls match={match} onSimulate={handleSimulate} />
               )}
