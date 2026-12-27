@@ -624,6 +624,13 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
   });
   assert.equal(illegalNoBallStumping.status, 400);
 
+  const quotaCycle = await req('/api/matches/rcb-mi/simulate', {
+    method: 'POST',
+    token: adminToken,
+    body: { action: 'new_cycle' },
+  });
+  assert.equal(quotaCycle.status, 200);
+
   for (let legalBall = 0; legalBall < 6; legalBall += 1) {
     const scored = await req('/api/matches/rcb-mi/simulate', {
       method: 'POST',
