@@ -486,24 +486,36 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     const match = db.getMatch(req.params.id);
     if (!match) return res.status(404).json({ error: 'Match not found' });
 
-    const sinceRaw = req.query.since;
-    let since = 0;
-    if (sinceRaw !== undefined) {
+    const parseNonNegativeCursor = (raw, name) => {
+      if (raw === undefined) return name === 'since' ? 0 : null;
       if (
-        typeof sinceRaw !== 'string' ||
-        !/^(0|[1-9]\d*)$/.test(sinceRaw) ||
-        !Number.isSafeInteger(Number(sinceRaw))
-      ) {
-        return res.status(400).json({
-          error: 'since must be a non-negative safe integer sequence number',
-        });
-      }
-      since = Number(sinceRaw);
+        typeof raw !== 'string' ||
+        !/^(0|[1-9]\\d*)$/.test(raw) ||
+        !Number.isSafeInteger(Number(raw))
+      ) return NaN;
+      return Number(raw);
+    };
+    const since = parseNonNegativeCursor(req.query.since, 'since');
+    if (!Number.isSafeInteger(since) || since < 0) {
+      return res.status(400).json({ error: 'since must be a non-negative safe integer sequence number' });
     }
 
-    // Return the complete sequence after the requested cursor. The DB helper
-    // is deliberately paginated so a long-running match cannot be truncated
-    // by its per-query safety limit.
+    // Supplying limit opts into bounded cursor pagination. Omitting it keeps
+    // the backwards-compatible complete-history response for existing clients.
+    if (req.query.limit !== undefined) {
+      const limit = parseNonNegativeCursor(req.query.limit, 'limit');
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 5000) {
+        return res.status(400).json({ error: 'limit must be an integer between 1 and 5000' });
+      }
+      const page = db.getBallsSince(match.id, since, limit + 1);
+      const hasMore = page.length > limit;
+      const balls = hasMore ? page.slice(0, limit) : page;
+      const nextCursor = hasMore && balls.length ? balls[balls.length - 1].seq : null;
+      return res.json({ balls, nextCursor, hasMore });
+    }
+
+    // Complete history remains available to legacy clients; fetch in bounded
+    // database batches to avoid truncating long-running match histories.
     const pageSize = 5000;
     const balls = [];
     let cursor = since;
