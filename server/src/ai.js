@@ -498,10 +498,14 @@ export function createAIService(config) {
     metrics.remoteRequests += 1;
     try {
       if (config.aiProvider === 'gemini') {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${config.geminiModel}:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.geminiModel)}:generateContent`;
         const resp = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            // Keep credentials out of URLs, proxy logs, and request traces.
+            'x-goog-api-key': config.geminiApiKey,
+          },
           signal,
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
@@ -511,7 +515,12 @@ export function createAIService(config) {
         });
         if (!resp.ok) throw new Error(`Gemini HTTP ${resp.status}`);
         const data = await resp.json();
-        return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
+        const text = data?.candidates?.[0]?.content?.parts
+          ?.map((part) => typeof part.text === 'string' ? part.text : '')
+          .filter(Boolean)
+          .join('\n')
+          .trim();
+        return text || null;
       }
 
       // OpenAI-compatible path (Groq, OpenRouter, OpenAI)
@@ -734,6 +743,10 @@ export function createAIService(config) {
 
   return {
     provider: config.aiProvider,
+    model: config.aiProvider === 'gemini' ? config.geminiModel
+      : config.aiProvider === 'groq' ? config.groqModel
+        : config.aiProvider === 'openrouter' ? config.openrouterModel
+          : config.aiProvider === 'openai' ? config.openaiModel : null,
     hasRemoteLLM,
     generateCommentary,
     askMatch,
