@@ -514,6 +514,47 @@ test('contract: auth signup/login, role enforcement (fan cannot escalate or simu
   assert.equal(manual.data.ball.bowler, 'Jasprit Bumrah');
   assert.equal(manual.data.ball.totalRuns, 2);
 
+  const noBall = await req('/api/matches/rcb-mi/simulate', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      runs: 0,
+      extraType: 'noball',
+      batter: 'Virat Kohli',
+      nonStriker: 'Phil Salt',
+      bowler: 'Jasprit Bumrah',
+    },
+  });
+  assert.equal(noBall.status, 201);
+  assert.equal(noBall.data.ball.batterRuns, 0);
+  assert.equal(noBall.data.ball.extras, 1);
+  assert.equal(noBall.data.ball.totalRuns, 1);
+  assert.equal(noBall.data.ball.isLegal, false);
+
+  const runOut = await req('/api/matches/rcb-mi/simulate', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      runs: 0,
+      isWicket: true,
+      wicketType: 'run out',
+      dismissedBatter: 'Phil Salt',
+      batter: 'Virat Kohli',
+      nonStriker: 'Phil Salt',
+      bowler: 'Jasprit Bumrah',
+    },
+  });
+  assert.equal(runOut.status, 201);
+  assert.equal(runOut.data.ball.isWicket, true);
+  assert.equal(runOut.data.ball.dismissedBatter, 'Phil Salt');
+
+  const dismissedPlayer = await req('/api/matches/rcb-mi/simulate', {
+    method: 'POST',
+    token: adminToken,
+    body: { runs: 1, batter: 'Phil Salt' },
+  });
+  assert.equal(dismissedPlayer.status, 400);
+
   const invalidPlayer = await req('/api/matches/rcb-mi/simulate', {
     method: 'POST',
     token: adminToken,
