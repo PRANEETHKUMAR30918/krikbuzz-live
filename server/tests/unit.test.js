@@ -431,6 +431,9 @@ test('AI commentary candidate numeric claims are limited to the current ball dat
     batting: [{ name: 'Batter One' }], bowling: [{ name: 'Bowler One' }],
   };
   assert.equal(validateCommentaryCandidate('Batter One scores four off Bowler One.', ball, scorecard).valid, true);
+  assert.equal(validateCommentaryCandidate('Batter One finds the boundary off Bowler One.', ball, scorecard).valid, true);
+  assert.equal(validateCommentaryCandidate('Batter One nudges a single off Bowler One.', ball, scorecard).valid, false);
+  assert.equal(validateCommentaryCandidate('Batter One collects two runs off Bowler One.', ball, scorecard).valid, false);
   assert.equal(validateCommentaryCandidate('The score moves to 87 for 2.', ball, scorecard).valid, false);
 });
 
