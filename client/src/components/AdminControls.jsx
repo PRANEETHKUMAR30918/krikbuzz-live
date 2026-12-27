@@ -13,9 +13,12 @@ export function AdminControls({ match, onSimulate }) {
   const [busy, setBusy] = useState(false);
   const battingPlayers = match.battingTeam?.players || [];
   const bowlingPlayers = match.bowlingTeam?.players || [];
+  const scorecard = match.innings === 2 ? match.innings2 : match.innings1;
   const batters = useMemo(() => activeBatters(match), [match]);
-  const defaultStriker = batters.find((player) => player.onStrike)?.name || batters[0]?.name || battingPlayers[0] || '';
-  const defaultNonStriker = batters.find((player) => !player.onStrike)?.name || battingPlayers.find((name) => name !== defaultStriker) || '';
+  const dismissedPlayers = (scorecard?.batting || []).filter((player) => player.out).map((player) => player.name);
+  const eligibleBatters = battingPlayers.filter((player) => !dismissedPlayers.includes(player));
+  const defaultStriker = batters.find((player) => player.onStrike)?.name || batters[0]?.name || eligibleBatters[0] || '';
+  const defaultNonStriker = batters.find((player) => !player.onStrike)?.name || eligibleBatters.find((name) => name !== defaultStriker) || '';
   const defaultBowler = match.innings === 2 ? match.innings2?.currentBowler?.name : match.innings1?.currentBowler?.name;
 
   const [batter, setBatter] = useState(defaultStriker);
@@ -85,13 +88,13 @@ export function AdminControls({ match, onSimulate }) {
           <label className="space-y-1 text-[10px] font-semibold text-slate-400">
             Striker
             <select className={controlClass} value={batter} onChange={(event) => { setBatter(event.target.value); if (dismissedBatter === batter) setDismissedBatter(event.target.value); }} required>
-              {battingPlayers.map((player) => <option key={player} value={player}>{player}</option>)}
+              {eligibleBatters.map((player) => <option key={player} value={player}>{player}</option>)}
             </select>
           </label>
           <label className="space-y-1 text-[10px] font-semibold text-slate-400">
             Non-striker
             <select className={controlClass} value={nonStriker} onChange={(event) => setNonStriker(event.target.value)} required>
-              {battingPlayers.filter((player) => player !== batter).map((player) => <option key={player} value={player}>{player}</option>)}
+              {eligibleBatters.filter((player) => player !== batter).map((player) => <option key={player} value={player}>{player}</option>)}
             </select>
           </label>
           <label className="space-y-1 text-[10px] font-semibold text-slate-400">
