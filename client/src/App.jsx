@@ -373,6 +373,12 @@ export default function App() {
     setUser(res.user);
   }
 
+  async function handleDemoLogin() {
+    const res = await api.demoLogin();
+    setStoredAuth(res.token, res.user);
+    setUser(res.user);
+  }
+
   async function handleLogout() {
     try {
       const registration = await navigator.serviceWorker?.getRegistration();
@@ -812,6 +818,7 @@ export default function App() {
         onClose={() => setAuthModalOpen(false)}
         onLogin={handleLogin}
         onSignup={handleSignup}
+        onDemoLogin={handleDemoLogin}
       />
     </div>
   );
