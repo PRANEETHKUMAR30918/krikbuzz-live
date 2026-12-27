@@ -125,6 +125,14 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     return res.json(report);
   });
 
+  // Compare stored deliveries against the independent scorer and canonical scorecard.
+  app.get('/api/admin/matches/:id/score-audit', requireAuth, requireRole('admin'), (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const deliveries = db.getCycleBalls(match.id, match.cycle);
+    return res.json(buildMatchScoreAudit(match, deliveries));
+  });
+
   // Admin-only operational telemetry. Never expose connection topology or
   // process details through the public health endpoint.
   app.get('/api/admin/operations', requireAuth, requireRole('admin'), (_req, res) => {
