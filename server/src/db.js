@@ -101,6 +101,24 @@ export function createDatabase(config) {
     CREATE INDEX IF NOT EXISTS idx_balls_match_seq ON balls(match_id, seq);
     CREATE INDEX IF NOT EXISTS idx_balls_match_cycle_seq ON balls(match_id, cycle, seq);
 
+    CREATE TABLE IF NOT EXISTS ball_corrections (
+      id TEXT PRIMARY KEY,
+      match_id TEXT NOT NULL,
+      ball_id TEXT NOT NULL,
+      cycle INTEGER NOT NULL,
+      seq INTEGER NOT NULL,
+      actor_id TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      before_json TEXT NOT NULL,
+      after_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
+      FOREIGN KEY (ball_id) REFERENCES balls(id) ON DELETE CASCADE,
+      FOREIGN KEY (actor_id) REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_ball_corrections_match_seq
+      ON ball_corrections(match_id, cycle, seq, created_at);
+
     CREATE TABLE IF NOT EXISTS predictions (
       id TEXT PRIMARY KEY,
       match_id TEXT NOT NULL,
@@ -684,6 +702,84 @@ export function createDatabase(config) {
         db.exec('ROLLBACK');
         throw err;
       }
+    },
+
+    hasScoredPredictionForOver(matchId, cycle, innings, over) {
+      return Boolean(db.prepare(
+        'SELECT id FROM predictions WHERE match_id = ? AND cycle = ? AND innings = ? AND over = ? AND scored = 1 LIMIT 1'
+      ).get(matchId, cycle, innings, over));
+    },
+
+    correctLatestBall({ matchId, cycle, ballId, patch, actorId, reason }) {
+      const correctionId = `correction-${crypto.randomUUID()}`;
+      const createdAt = new Date().toISOString();
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const row = db.prepare(
+          'SELECT * FROM balls WHERE id = ? AND match_id = ? AND cycle = ?'
+        ).get(ballId, matchId, cycle);
+        if (!row) throw new Error('DELIVERY_NOT_FOUND');
+        const latest = db.prepare(
+          'SELECT id, seq FROM balls WHERE match_id = ? AND cycle = ? ORDER BY seq DESC LIMIT 1'
+        ).get(matchId, cycle);
+        if (!latest || latest.id !== ballId) throw new Error('ONLY_LATEST_DELIVERY_CAN_BE_CORRECTED');
+        if (this.hasScoredPredictionForOver(matchId, cycle, row.innings, row.over)) {
+          throw new Error('SETTLED_PREDICTIONS_PREVENT_CORRECTION');
+        }
+        const before = mapBall(row);
+        const after = {
+          ...before,
+          isLegal: Boolean(patch.isLegal),
+          extraType: patch.extraType || null,
+          batterRuns: patch.batterRuns,
+          extras: patch.extras,
+          totalRuns: patch.totalRuns,
+          runs: patch.totalRuns,
+          isWicket: Boolean(patch.isWicket),
+          wicketType: patch.wicketType || null,
+          dismissedBatter: patch.dismissedBatter || null,
+          commentary: patch.commentary ?? before.commentary,
+          aiGenerated: false,
+        };
+        db.prepare(
+          `UPDATE balls SET is_legal = ?, extra_type = ?, batter_runs = ?, extras = ?,
+             total_runs = ?, is_wicket = ?, wicket_type = ?, dismissed_batter = ?,
+             commentary = ?, ai_generated = 0 WHERE id = ?`
+        ).run(
+          after.isLegal ? 1 : 0, after.extraType, after.batterRuns, after.extras,
+          after.totalRuns, after.isWicket ? 1 : 0, after.wicketType,
+          after.dismissedBatter, after.commentary, ballId
+        );
+        db.prepare(
+          `INSERT INTO ball_corrections
+           (id, match_id, ball_id, cycle, seq, actor_id, reason, before_json, after_json, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(correctionId, matchId, ballId, cycle, row.seq, actorId, reason,
+          JSON.stringify(before), JSON.stringify(after), createdAt);
+        db.prepare(
+          'DELETE FROM match_snapshots WHERE match_id = ? AND cycle = ? AND seq >= ?'
+        ).run(matchId, cycle, row.seq);
+        db.prepare('UPDATE matches SET updated_at = ? WHERE id = ?').run(createdAt, matchId);
+        db.exec('COMMIT');
+        return {
+          ball: mapBall(db.prepare('SELECT * FROM balls WHERE id = ?').get(ballId)),
+          correction: { id: correctionId, matchId, ballId, cycle, seq: row.seq, actorId, reason, before, after, createdAt },
+        };
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+
+    getBallCorrections(matchId, cycle = null) {
+      const rows = cycle === null
+        ? db.prepare('SELECT * FROM ball_corrections WHERE match_id = ? ORDER BY created_at DESC LIMIT 200').all(matchId)
+        : db.prepare('SELECT * FROM ball_corrections WHERE match_id = ? AND cycle = ? ORDER BY created_at DESC LIMIT 200').all(matchId, cycle);
+      return rows.map((row) => ({
+        id: row.id, matchId: row.match_id, ballId: row.ball_id, cycle: row.cycle,
+        seq: row.seq, actorId: row.actor_id, reason: row.reason,
+        before: JSON.parse(row.before_json), after: JSON.parse(row.after_json), createdAt: row.created_at,
+      }));
     },
 
     updateBallCommentary(ballId, commentary, aiGenerated = true) {
