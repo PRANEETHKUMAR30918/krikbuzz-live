@@ -787,7 +787,7 @@ export function createDatabase(config) {
 
     getBallCorrectionAnalytics(matchId, cycle, deliveryCount) {
       const rows = db.prepare(
-        'SELECT before_json, after_json FROM ball_corrections WHERE match_id = ? AND cycle = ?'
+        'SELECT ball_id, before_json, after_json FROM ball_corrections WHERE match_id = ? AND cycle = ?'
       ).all(matchId, cycle);
       const categories = { scoring: 0, extras: 0, wicket: 0, participants: 0, other: 0 };
       const changed = (before, after, keys) => keys.some((key) => before[key] !== after[key]);
@@ -818,7 +818,7 @@ export function createDatabase(config) {
         matchId, cycle, totalCorrections: total,
         correctedDeliveries: new Set(rows.map((row) => {
           const before = JSON.parse(row.before_json);
-          return before.id || null;
+          return row.ball_id;
         })).size,
         deliveryCount,
         correctionsPer100Deliveries: deliveryCount > 0
