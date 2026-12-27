@@ -334,25 +334,33 @@ test('isOverLocked locks started overs and keeps future overs open', () => {
 
 
 
-test('AI moderation fails closed when a configured provider is unavailable or invalid', async () => {
+test('fan chat falls back to deterministic moderation when a configured provider is unavailable or invalid', async () => {
   const unavailable = await moderateMessage('Great shot by the batter!', {
     hasRemoteLLM: true,
     provider: 'test-provider',
     async checkModeration() { throw new Error('provider timeout'); },
   });
-  assert.equal(unavailable.allowed, false);
-  assert.equal(unavailable.unavailable, true);
-  assert.equal(unavailable.category, 'moderation-unavailable');
+  assert.equal(unavailable.allowed, true);
+  assert.equal(unavailable.provider, 'rules-fallback');
+  assert.equal(unavailable.moderationFallback, true);
 
   const invalid = await moderateMessage('Great shot by the batter!', {
     hasRemoteLLM: true,
     provider: 'test-provider',
     async checkModeration() { return { allowed: 'yes' }; },
   });
-  assert.equal(invalid.allowed, false);
-  assert.equal(invalid.unavailable, true);
-});
+  assert.equal(invalid.allowed, true);
+  assert.equal(invalid.provider, 'rules-fallback');
+  assert.equal(invalid.moderationFallback, true);
 
+  const abusive = await moderateMessage('you are an idiot', {
+    hasRemoteLLM: true,
+    provider: 'test-provider',
+    async checkModeration() { throw new Error('provider timeout'); },
+  });
+  assert.equal(abusive.allowed, false);
+  assert.equal(abusive.category, 'abuse');
+});
 test('moderation blocks abuse & obfuscated profanity while allowing friendly banter', () => {
   assert.equal(ruleBasedModerate('What a six by Kohli!!').allowed, true);
   assert.equal(ruleBasedModerate('IND needs to bowl tighter lines here').allowed, true);
