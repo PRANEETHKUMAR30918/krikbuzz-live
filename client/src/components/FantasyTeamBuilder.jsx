@@ -91,9 +91,9 @@ export function FantasyTeamBuilder({ match, analytics }) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
         <div><p className="text-[10px] text-slate-400">Current XI points</p><p className="font-mono text-xl font-black text-emerald-300">{totalPoints.toFixed(1)}</p></div>
-        <button type="button" disabled={selected.length !== MAX_XI || !captain || !viceCaptain} onClick={() => setSaved(true)} className="min-h-11 rounded-lg bg-emerald-500 px-4 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">Save XI locally</button>
+        <button type="button" disabled={selected.length !== MAX_XI || !captain || !viceCaptain} onClick={() => setSaved(true)} className="min-h-11 rounded-lg bg-emerald-500 px-4 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">Confirm XI</button>
       </div>
-      {saved && <p role="status" className="text-[11px] text-emerald-300">Your XI is saved in this page session. It is not a server-side competition entry.</p>}
+      {saved && <p role="status" className="text-[11px] text-emerald-300">Your XI is confirmed for this page session. It is not a server-side competition entry.</p>}
       <p className="text-[10px] leading-relaxed text-slate-500">Scoring: 1 per run, +1 per four, +2 per six, +25 per wicket, +1 per dot ball; milestone and economy bonuses apply. Captain and vice-captain multipliers are applied. Figures update only from deliveries recorded in this match cycle. This is an illustrative Krikbuzz scoring system, not an official fantasy-sports scoring rule.</p>
     </section>
   );
