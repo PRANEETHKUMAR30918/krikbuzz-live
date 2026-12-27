@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "purpose": "Deterministic golden cases for the rule-based commentary fallback. These are synthetic unit fixtures, not historical match observations or an LLM quality claim.",
+  "cases": [
+    {
+      "id": "wicket",
+      "ball": {
+        "over": 2,
+        "ballInOver": 4,
+        "batter": "A Batter",
+        "bowler": "B Bowler",
+        "batterRuns": 0,
+        "totalRuns": 0,
+        "isWicket": true,
+        "wicketType": "bowled",
+        "dismissedBatter": "A Batter"
+      },
+      "scorecard": {
+        "runs": 31,
+        "wickets": 2
+      },
+      "expected": "1.4 WICKET! B Bowler gets A Batter (bowled)! Score moves to 31/2."
+    },
+    {
+      "id": "wide",
+      "ball": {
+        "over": 1,
+        "ballInOver": 3,
+        "batter": "A Batter",
+        "bowler": "B Bowler",
+        "totalRuns": 1,
+        "extraType": "wide"
+      },
+      "scorecard": {
+        "runs": 8,
+        "wickets": 0
+      },
+      "expected": "0.3 WIDE by B Bowler to A Batter, +1 run (re-bowl). 8/0."
+    },
+    {
+      "id": "no-ball-with-batter-runs",
+      "ball": {
+        "over": 3,
+        "ballInOver": 2,
+        "batter": "A Batter",
+        "bowler": "B Bowler",
+        "batterRuns": 2,
+        "totalRuns": 3,
+        "extraType": "noball"
+      },
+      "scorecard": {
+        "runs": 42,
+        "wickets": 1
+      },
+      "expected": "2.2 NO BALL by B Bowler! A Batter scores 2 off it. Total +3, 42/1."
+    },
+    {
+      "id": "no-ball-no-batter-runs",
+      "ball": {
+        "over": 3,
+        "ballInOver": 3,
+        "batter": "A Batter",
+        "bowler": "B Bowler",
+        "batterRuns": 0,
+        "totalRuns": 1,
+        "extraType": "noball"
+      },
+      "scorecard": {
+        "runs": 43,
+        "wickets": 1
+      },
+      "expected": "2.3 NO BALL by B Bowler! Free hit coming up! Total +1, 43/1."
+    },
+    {
+      "id": "bye",
+      "ball": {
+        "over": 1,
+        "ballInOver": 4,
+        "batter": "A Batter",
+        "bowler": "B Bowler",
+        "totalRuns": 1,
+        "extraType": "bye"
+      },
+      "scorecard": {
+        "runs": 9,
+        "wickets": 0
+      },
+      "expected": "0.4 1 bye off B Bowler to A Batter. Score 9/0."
+    },
+    {
+      "id": "leg-byes",
+      "ball": {
+        "over": 1,
+        "ballInOver": 5,
+        "batter": "A Batter",
+        "bowler": "B Bowler",
+        "totalRuns": 2,
+        "extraType": "legbye"
+      },
+      "scorecard": {
+        "runs": 11,
+        "wickets": 0
+      },
+      "expected": "0.5 2 leg byes off B Bowler to A Batter. Score 11/0."
+    },
+    {
+      "id": "six",
+      "ball": {
+        "over": 4,
+        "ballInOver": 1,
+        "batter": "A Batter",
+        "bowler": "B Bowler",
+        "batterRuns": 6,
+        "totalRuns": 6
+      },
+      "scorecard": {
+        "runs": 68,
+        "wickets": 2
+      },
+      "expected": "3.1 SIX! A Batter sends B Bowler over the ropes! Score jumps to 68/2."
+    },
+    {
+      "id": "four",
+      "ball": {
+        "over": 4,
+        "ballInOver": 2,
+        "batter": "A Batter",
+        "bowler": "B Bowler",
+        "batterRuns": 4,
+        "totalRuns": 4
+      },
+      "scorecard": {
+        "runs": 72,
+        "wickets": 2
+      },
+      "expected": "3.2 FOUR! Crisp boundary by A Batter off B Bowler. Score 72/2."
+    },
+    {
+      "id": "dot",
+      "ball": {
+        "over": 4,
+        "ballInOver": 3,
+        "batter": "A Batter",
+        "bowler": "B Bowler",
+        "batterRuns": 0,
+        "totalRuns": 0
+      },
+      "scorecard": {
+        "runs": 72,
+        "wickets": 2
+      },
+      "expected": "3.3 DOT ball. B Bowler keeps A Batter quiet. Score 72/2."
+    },
+    {
+      "id": "single",
+      "ball": {
+        "over": 4,
+        "ballInOver": 4,
+        "batter": "A Batter",
+        "bowler": "B Bowler",
+        "batterRuns": 1,
+        "totalRuns": 1
+      },
+      "scorecard": {
+        "runs": 73,
+        "wickets": 2
+      },
+      "expected": "3.4 1 run! A Batter rotates off B Bowler. Score 73/2."
+    }
+  ]
+}
