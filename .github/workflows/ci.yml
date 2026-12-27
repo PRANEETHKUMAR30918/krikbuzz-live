@@ -57,8 +57,12 @@ jobs:
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install --yes postgresql-client
-      - name: Validate PostgreSQL baseline migration
-        run: node server/scripts/migrate-postgres.js
+      - name: Validate PostgreSQL baseline migration and idempotency
+        run: |
+          node server/scripts/migrate-postgres.js
+          node server/scripts/migrate-postgres.js
+          table_count=$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'")
+          test "$table_count" -eq 14
       - name: Run unit tests
         run: npm run test:unit
       - name: Run contract tests
