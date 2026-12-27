@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import path from 'node:path';
 import { fitIsotonicCalibration } from '../src/calibration.js';
 
 const inputPath = process.argv[2];
@@ -18,7 +19,7 @@ try {
     datasetSha256: crypto.createHash('sha256').update(raw).digest('hex'),
     trainedAt: new Date().toISOString(),
   };
-  fs.mkdirSync(new URL('../' + outputPath, import.meta.url), { recursive: true }).catch?.(() => {});
+  fs.mkdirSync(path.dirname(path.resolve(outputPath)), { recursive: true });
   fs.writeFileSync(outputPath, JSON.stringify(artifact, null, 2) + '\\n', { flag: 'wx', mode: 0o600 });
   process.stdout.write(JSON.stringify({ outputPath, ...artifact }, null, 2) + '\\n');
   if (!artifact.holdout.brierImproved || !artifact.holdout.calibrationErrorImproved) process.exitCode = 1;
