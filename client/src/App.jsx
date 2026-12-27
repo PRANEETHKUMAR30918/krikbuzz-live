@@ -36,6 +36,22 @@ import { PlayerComparison } from './components/PlayerComparison.jsx';
 import { MatchReplay } from './components/MatchReplay.jsx';
 
 export default function App() {
+  const [theme, setTheme] = useState(() => {
+    if (typeof window === 'undefined') return 'dark';
+    try {
+      const saved = window.localStorage.getItem('krikbuzz-theme');
+      return saved === 'light' || saved === 'dark' ? saved : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    try { window.localStorage.setItem('krikbuzz-theme', theme); } catch { /* storage may be unavailable */ }
+  }, [theme]);
+
   const [matches, setMatches] = useState([]);
   const [selectedMatchId, setSelectedMatchId] = useState(() => {
     if (typeof window === 'undefined') return 'demo';
@@ -470,6 +486,8 @@ export default function App() {
     <div className="min-h-screen bg-pitch-950 text-slate-100 pb-20 lg:pb-8">
       <Header
         matches={matches}
+        theme={theme}
+        onToggleTheme={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
         selectedMatchId={selectedMatchId}
         onSelectMatch={(id) => { setSelectedMatchId(id); navigateTo('match'); }}
         connectionState={connectionState}

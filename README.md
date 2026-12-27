@@ -42,6 +42,7 @@ Krikbuzz Live brings a live cricket scorecard, ball-by-ball feed, fan prediction
 - **Match intelligence:** transparent deterministic chase-probability heuristic and next-over what-if scenarios, explicitly labelled uncalibrated.
 - **Fan polls:** persistent match polls with one vote per authenticated account and live WebSocket result updates.
 - **Fan achievements:** leaderboard badges for active participation, exact predictions, consistency and first place.
+- **Appearance:** persistent dark and light themes with a header toggle; dark remains the default.
 - **Settled fan prediction challenges:** fans can submit one prediction per challenge for match winner, player of the match and top run-scorer; admins settle each challenge, correct entries earn 10 points, and a match-level leaderboard ranks settled predictions. Challenge settlement and leaderboard are separate from the over-by-over prediction leaderboard.
 - **Player career profiles:** `GET /api/players/:name/stats` aggregates recorded delivery history available in this application. It is not an external or comprehensive cricket statistics provider.
 - **Fantasy XI builder:** fans can select an XI and captain/vice-captain using players available in the match data. Teams are currently browser-session/local UI state, not server-persisted fantasy entries or a contest platform.
