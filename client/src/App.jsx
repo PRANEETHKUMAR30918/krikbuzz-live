@@ -27,6 +27,7 @@ import { OperationsPanel } from './components/OperationsPanel.jsx';
 import { MatchMoments } from './components/MatchMoments.jsx';
 import { MatchTimeline } from './components/MatchTimeline.jsx';
 import { MatchAnalytics } from './components/MatchAnalytics.jsx';
+import { FantasyTeamBuilder } from './components/FantasyTeamBuilder.jsx';
 import { CricketHome } from './components/CricketHome.jsx';
 import { TournamentManager } from './components/TournamentManager.jsx';
 import { TournamentSchedule } from './components/TournamentSchedule.jsx';
@@ -580,6 +581,7 @@ export default function App() {
 
               <MatchIntelligence data={intelligence} loading={!intelligence && Boolean(match)} />
               <MatchAnalytics balls={balls} match={match} analytics={analytics} />
+              <FantasyTeamBuilder match={match} analytics={analytics} user={user} onOpenAuth={() => setAuthModalOpen(true)} />
               <PlayerComparison match={match} />
               <FanPollPanel
                 polls={polls}

@@ -761,6 +761,41 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
   });
 
   // -------------------------------------------------------
+  // Persist one fantasy XI per authenticated fan, match and match cycle.
+  app.get('/api/matches/:id/fantasy-team', requireAuth, (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    return res.json({ team: db.getFantasyTeam(match.id, match.cycle, req.user.id) });
+  });
+
+  app.put('/api/matches/:id/fantasy-team', requireAuth, (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const { teamName = 'My Fantasy XI', players, captain, viceCaptain } = req.body || {};
+    const available = new Set([...(match.teamA?.players || []), ...(match.teamB?.players || [])]);
+    if (typeof teamName !== 'string' || !teamName.trim() || teamName.trim().length > 40) {
+      return res.status(400).json({ error: 'Team name must be between 1 and 40 characters' });
+    }
+    if (!Array.isArray(players) || players.length !== 11 || new Set(players).size !== 11 ||
+        players.some((name) => typeof name !== 'string' || !available.has(name))) {
+      return res.status(400).json({ error: 'Select exactly 11 distinct players from this match' });
+    }
+    if (typeof captain !== 'string' || typeof viceCaptain !== 'string' ||
+        captain === viceCaptain || !players.includes(captain) || !players.includes(viceCaptain)) {
+      return res.status(400).json({ error: 'Captain and vice-captain must be different selected players' });
+    }
+    const team = db.saveFantasyTeam({ matchId: match.id, cycle: match.cycle, userId: req.user.id,
+      teamName: teamName.trim(), players, captain, viceCaptain });
+    return res.status(200).json({ team });
+  });
+
+  app.delete('/api/matches/:id/fantasy-team', requireAuth, (req, res) => {
+    const match = db.getMatch(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const deleted = db.deleteFantasyTeam(match.id, match.cycle, req.user.id);
+    return res.json({ deleted });
+  });
+
   // Fan Match Polls
   // -------------------------------------------------------
   app.get('/api/matches/:id/poll', optionalAuth, (req, res) => {

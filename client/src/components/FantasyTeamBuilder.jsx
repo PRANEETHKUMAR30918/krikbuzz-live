@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { api } from '../api.js';
 
 const MAX_XI = 11;
 
@@ -16,11 +17,38 @@ function pointsFor(player, batting, bowling) {
   return runs + fours + (sixes * 2) + (wickets * 25) + dots + economyBonus + milestoneBonus;
 }
 
-export function FantasyTeamBuilder({ match, analytics }) {
+export function FantasyTeamBuilder({ match, analytics, user, onOpenAuth }) {
   const [selected, setSelected] = useState([]);
   const [captain, setCaptain] = useState('');
   const [viceCaptain, setViceCaptain] = useState('');
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setSaved(false);
+    setSaveError('');
+    if (!match?.id || !user) return () => { active = false; };
+    api.getFantasyTeam(match.id).then(({ team }) => {
+      if (!active || !team) return;
+      setSelected(team.players);
+      setCaptain(team.captain);
+      setViceCaptain(team.viceCaptain);
+      setSaved(true);
+    }).catch((error) => { if (active && error.status !== 401) setSaveError(error.message); });
+    return () => { active = false; };
+  }, [match?.id, match?.cycle, user?.id]);
+
+  async function saveTeam() {
+    if (!user) { onOpenAuth?.(); return; }
+    setSaving(true); setSaveError('');
+    try {
+      await api.saveFantasyTeam(match.id, { teamName: 'My Fantasy XI', players: selected, captain, viceCaptain });
+      setSaved(true);
+    } catch (error) { setSaveError(error.message || 'Could not save your fantasy XI'); }
+    finally { setSaving(false); }
+  }
 
   const players = useMemo(() => {
     const names = [...new Set([...(match?.teamA?.players || []), ...(match?.teamB?.players || [])])];
@@ -91,9 +119,11 @@ export function FantasyTeamBuilder({ match, analytics }) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
         <div><p className="text-[10px] text-slate-400">Current XI points</p><p className="font-mono text-xl font-black text-emerald-300">{totalPoints.toFixed(1)}</p></div>
-        <button type="button" disabled={selected.length !== MAX_XI || !captain || !viceCaptain} onClick={() => setSaved(true)} className="min-h-11 rounded-lg bg-emerald-500 px-4 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">Confirm XI</button>
+        <button type="button" disabled={selected.length !== MAX_XI || !captain || !viceCaptain} onClick={saveTeam} className="min-h-11 rounded-lg bg-emerald-500 px-4 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">{saving ? 'Saving…' : saved ? 'Update saved XI' : 'Save XI'}</button>
       </div>
-      {saved && <p role="status" className="text-[11px] text-emerald-300">Your XI is confirmed for this page session. It is not a server-side competition entry.</p>}
+      {saved && <p role="status" className="text-[11px] text-emerald-300">Your XI is saved to your account for this match cycle.</p>}
+      {saveError && <p role="alert" className="text-[11px] text-rose-400">{saveError}</p>}
+      {!user && <p className="text-[10px] text-slate-500">Sign in to save your XI across visits and devices.</p>}
       <p className="text-[10px] leading-relaxed text-slate-500">Scoring: 1 per run, +1 per four, +2 per six, +25 per wicket, +1 per dot ball; milestone and economy bonuses apply. Captain and vice-captain multipliers are applied. Figures update only from deliveries recorded in this match cycle. This is an illustrative Krikbuzz scoring system, not an official fantasy-sports scoring rule.</p>
     </section>
   );

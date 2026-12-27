@@ -214,6 +214,24 @@ export function createDatabase(config) {
     CREATE INDEX IF NOT EXISTS idx_snapshots_match_cycle_seq
       ON match_snapshots(match_id, cycle, seq);
 
+
+    CREATE TABLE IF NOT EXISTS fantasy_teams (
+      id TEXT PRIMARY KEY,
+      match_id TEXT NOT NULL,
+      cycle INTEGER NOT NULL,
+      user_id TEXT NOT NULL,
+      team_name TEXT NOT NULL,
+      players_json TEXT NOT NULL,
+      captain TEXT NOT NULL,
+      vice_captain TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE(match_id, cycle, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_fantasy_teams_match_cycle ON fantasy_teams(match_id, cycle);
+
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,
@@ -1257,6 +1275,33 @@ export function createDatabase(config) {
         highlights: JSON.parse(r.highlights_json),
         createdAt: r.created_at,
       }));
+    },
+
+    saveFantasyTeam({ matchId, cycle, userId, teamName, players, captain, viceCaptain }) {
+      const now = new Date().toISOString();
+      const id = `fantasy-${crypto.randomUUID()}`;
+      db.prepare(`INSERT INTO fantasy_teams
+        (id, match_id, cycle, user_id, team_name, players_json, captain, vice_captain, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(match_id, cycle, user_id) DO UPDATE SET
+          team_name = excluded.team_name, players_json = excluded.players_json,
+          captain = excluded.captain, vice_captain = excluded.vice_captain,
+          updated_at = excluded.updated_at`).run(
+        id, matchId, cycle, userId, teamName, JSON.stringify(players), captain, viceCaptain, now, now
+      );
+      return this.getFantasyTeam(matchId, cycle, userId);
+    },
+
+    getFantasyTeam(matchId, cycle, userId) {
+      const row = db.prepare('SELECT * FROM fantasy_teams WHERE match_id = ? AND cycle = ? AND user_id = ?').get(matchId, cycle, userId);
+      if (!row) return null;
+      return { id: row.id, matchId: row.match_id, cycle: row.cycle, userId: row.user_id,
+        teamName: row.team_name, players: JSON.parse(row.players_json), captain: row.captain,
+        viceCaptain: row.vice_captain, createdAt: row.created_at, updatedAt: row.updated_at };
+    },
+
+    deleteFantasyTeam(matchId, cycle, userId) {
+      return db.prepare('DELETE FROM fantasy_teams WHERE match_id = ? AND cycle = ? AND user_id = ?').run(matchId, cycle, userId).changes > 0;
     },
 
     savePushSubscription({ userId, matchId, endpoint, p256dh, auth }) {
