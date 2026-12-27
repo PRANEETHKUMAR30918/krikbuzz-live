@@ -9,7 +9,8 @@ test('home page loads and backend health is reachable', async ({ page, request }
   await expect(page.locator('#root')).not.toBeEmpty();
 });
 
-test('match deep link renders the match centre', async ({ page }) => {
+test('match deep link renders the match centre on a mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?page=match&match=demo');
   await expect(page).toHaveTitle(/Krikbuzz Live/);
   await expect(page.locator('#root')).not.toBeEmpty();
