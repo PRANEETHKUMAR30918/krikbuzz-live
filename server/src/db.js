@@ -262,39 +262,40 @@ export function createDatabase(config) {
   function seed() {
     const now = new Date().toISOString();
 
-    // Seed admin account
-    const existingAdmin = db
-      .prepare('SELECT id FROM users WHERE email = ?')
-      .get(config.adminEmail);
-    if (!existingAdmin) {
-      db.prepare(
-        `INSERT INTO users (id, email, password_hash, name, role, created_at)
-         VALUES (?, ?, ?, ?, 'admin', ?)`
-      ).run(
-        'user-admin',
-        config.adminEmail,
-        hashPassword(config.adminPassword),
-        config.adminName,
-        now
-      );
-    }
+    // Keep the two application-owned demo accounts aligned with the
+    // effective environment configuration on every startup. This matters
+    // when deployment secrets are rotated while the SQLite volume persists.
+    db.prepare(
+      `INSERT INTO users (id, email, password_hash, name, role, created_at)
+       VALUES (?, ?, ?, ?, 'admin', ?)
+       ON CONFLICT(id) DO UPDATE SET
+         email = excluded.email,
+         password_hash = excluded.password_hash,
+         name = excluded.name,
+         role = 'admin'`
+    ).run(
+      'user-admin',
+      config.adminEmail,
+      hashPassword(config.adminPassword),
+      config.adminName,
+      now
+    );
 
-    // Seed demo fan account
-    const existingFan = db
-      .prepare('SELECT id FROM users WHERE email = ?')
-      .get(config.fanEmail);
-    if (!existingFan) {
-      db.prepare(
-        `INSERT INTO users (id, email, password_hash, name, role, created_at)
-         VALUES (?, ?, ?, ?, 'fan', ?)`
-      ).run(
-        'user-fan-demo',
-        config.fanEmail,
-        hashPassword(config.fanPassword),
-        config.fanName,
-        now
-      );
-    }
+    db.prepare(
+      `INSERT INTO users (id, email, password_hash, name, role, created_at)
+       VALUES (?, ?, ?, ?, 'fan', ?)
+       ON CONFLICT(id) DO UPDATE SET
+         email = excluded.email,
+         password_hash = excluded.password_hash,
+         name = excluded.name,
+         role = 'fan'`
+    ).run(
+      'user-fan-demo',
+      config.fanEmail,
+      hashPassword(config.fanPassword),
+      config.fanName,
+      now
+    );
 
     // Seed always-live demo match
     const demoTeamA = {
