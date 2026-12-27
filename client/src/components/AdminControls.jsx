@@ -208,25 +208,25 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1 text-[10px] font-semibold text-slate-400">
               Runs
-              <select className={controlClass} value={correctionRuns} onChange={(event) => setCorrectionRuns(event.target.value)} disabled={correctionWicket}>
+              <select className={controlClass} value={correctionRuns} onChange={(event) => setCorrectionRuns(event.target.value)} disabled={correctionWicket && !correctionExtra}>
                 {[0, 1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value}</option>)}
               </select>
             </label>
             <label className="space-y-1 text-[10px] font-semibold text-slate-400">
               Extras
-              <select className={controlClass} value={correctionExtra} disabled={correctionWicket} onChange={(event) => setCorrectionExtra(event.target.value)}>
+              <select className={controlClass} value={correctionExtra} onChange={(event) => { setCorrectionExtra(event.target.value); if (event.target.value && correctionWicket) setCorrectionWicketType('run out'); }}>
                 <option value="">No extra</option><option value="wide">Wide</option><option value="noball">No-ball</option><option value="bye">Bye</option><option value="legbye">Leg-bye</option>
               </select>
             </label>
           </div>
           <label className="flex items-center gap-2 text-xs text-slate-300">
-            <input type="checkbox" checked={correctionWicket} onChange={(event) => { setCorrectionWicket(event.target.checked); if (event.target.checked) { setCorrectionRuns('0'); setCorrectionExtra(''); } }} />
+            <input type="checkbox" checked={correctionWicket} onChange={(event) => { setCorrectionWicket(event.target.checked); if (event.target.checked) { if (correctionExtra) setCorrectionWicketType('run out'); else setCorrectionRuns('0'); } }} />
             Correct this delivery to a wicket
           </label>
           {correctionWicket && (
             <div className="grid grid-cols-2 gap-2">
               <select className={controlClass} value={correctionWicketType} onChange={(event) => setCorrectionWicketType(event.target.value)}>
-                {['bowled', 'caught', 'lbw', 'stumped', 'run out'].map((type) => <option key={type} value={type}>{type}</option>)}
+                {(correctionExtra ? ['run out'] : ['bowled', 'caught', 'lbw', 'stumped', 'run out']).map((type) => <option key={type} value={type}>{type}</option>)}
               </select>
               <select className={controlClass} value={correctionDismissed || latestDelivery?.batter || ''} onChange={(event) => setCorrectionDismissed(event.target.value)}>
                 {[latestDelivery?.batter, latestDelivery?.nonStriker].filter(Boolean).map((player) => <option key={player} value={player}>{player}</option>)}
