@@ -73,3 +73,23 @@ test('theme toggle switches between light and dark and persists after reload', a
   await page.getByRole('button', { name: 'Switch to dark mode' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
+
+test('match centre has no critical or serious WCAG violations in light theme', async ({ page }, testInfo) => {
+  await page.goto('/');
+  const toggle = page.getByRole('button', { name: 'Switch to light mode' });
+  await toggle.click();
+  await page.goto('/?page=match&match=demo');
+  await expect(page.getByRole('navigation', { name: 'Match centre navigation' })).toBeVisible();
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  await testInfo.attach('axe-match-centre-light', { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
+  const blocking = results.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact));
+  expect(blocking, blocking.map((item) => `${item.id}: ${item.help} (${item.nodes.length} nodes)`).join('\\n')).toEqual([]);
+});
+
+test('match centre remains within common phone and tablet viewport widths', async ({ page }) => {
+  await page.goto('/?page=match&match=demo');
+  for (const width of [320, 360, 390, 430, 768, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
