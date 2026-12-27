@@ -27,7 +27,7 @@ function ballBadge(ball) {
   return { label: String(ball.totalRuns), cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' };
 }
 
-export function BallFeed({ balls, loading, hasOlderBalls = false, loadingOlderBalls = false, onLoadOlder }) {
+export function BallFeed({ balls, loading, hasOlderBalls = false, loadingOlderBalls = false, olderBallsError = '', onLoadOlder }) {
   if (loading && balls.length === 0) {
     return (
       <div className="space-y-2.5 p-3">
@@ -119,6 +119,7 @@ export function BallFeed({ balls, loading, hasOlderBalls = false, loadingOlderBa
           </article>
         );
       })}
+      {olderBallsError && <p role="alert" className="text-center text-xs text-rose-300">{olderBallsError}</p>}
       {hasOlderBalls && (
         <div className="flex justify-center pt-2">
           <button
