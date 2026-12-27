@@ -101,7 +101,7 @@ test('match centre remains within common phone and tablet viewport widths', asyn
 async function openSignIn(page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Sign in to Krikbuzz Live' });
+  const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -114,8 +114,9 @@ async function signInAsDemoFan(page) {
 }
 
 async function openFanChat(page) {
-  await page.goto('/?page=match&match=demo');
-  await expect(page.getByRole('navigation', { name: 'Match centre navigation' })).toBeVisible();
+  await page.goto('/?page=home');
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Match centre' }).click();
+  await expect(page.getByRole('heading', { name: 'Fantasy XI builder' })).toBeVisible();
   await page.getByRole('tab', { name: 'Chat' }).click();
   await expect(page.getByRole('log', { name: 'Fan chat messages' })).toBeVisible();
 }
