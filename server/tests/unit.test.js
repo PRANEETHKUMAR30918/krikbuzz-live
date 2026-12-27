@@ -420,6 +420,19 @@ test('remote AI cannot override deterministic wicket-taker facts', async () => {
   }
 });
 
+test('AI commentary candidate numeric claims are limited to the current ball data', () => {
+  const ball = {
+    over: 3, ballInOver: 2, batter: 'Batter One', bowler: 'Bowler One',
+    batterRuns: 4, extras: 0, totalRuns: 4, isWicket: false,
+  };
+  const scorecard = {
+    runs: 87, wickets: 2, legalBalls: 14,
+    batting: [{ name: 'Batter One' }], bowling: [{ name: 'Bowler One' }],
+  };
+  assert.equal(validateCommentaryCandidate('Batter One scores four off Bowler One.', ball, scorecard).valid, true);
+  assert.equal(validateCommentaryCandidate('The score moves to 87 for 2.', ball, scorecard).valid, false);
+});
+
 test('AI commentary and Q&A stay strictly grounded and refuse out-of-scope questions', () => {
   const comm = generateRuleCommentary(
     { over: 1, ballInOver: 2, batter: 'Virat Kohli', bowler: 'Pat Cummins', batterRuns: 6, extras: 0, totalRuns: 6, extraType: null, isWicket: false },
