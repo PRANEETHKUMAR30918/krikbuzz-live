@@ -58,12 +58,10 @@ export function loadConfig(overrides = {}) {
   };
 
   // Derive the provider from the final effective configuration, including overrides.
+  // Krikbuzz uses Gemini as its only remote AI provider. Other provider keys
+  // are intentionally ignored so deployments cannot silently switch vendors.
   config.aiProvider = overrides.aiProvider || (
-    config.geminiApiKey ? 'gemini' :
-    config.groqApiKey ? 'groq' :
-    config.openrouterApiKey ? 'openrouter' :
-    config.openaiApiKey ? 'openai' :
-    'grounded-local'
+    config.geminiApiKey ? 'gemini' : 'grounded-local'
   );
 
   if (!Number.isInteger(config.port) || config.port < 0 || config.port > 65535) {
@@ -125,6 +123,9 @@ export function loadConfig(overrides = {}) {
       missing.push('distinct ADMIN_PASSWORD and FAN_PASSWORD values');
     }
     if (!originsAreValid) missing.push('CORS_ORIGIN (comma-separated exact HTTP(S) origins; no wildcard)');
+    if (typeof config.geminiApiKey !== 'string' || !config.geminiApiKey.trim()) {
+      missing.push('GEMINI_API_KEY (required for the Gemini-powered production application)');
+    }
     if (missing.length) {
       throw new Error(`Unsafe production configuration. Set: ${missing.join(', ')}`);
     }
