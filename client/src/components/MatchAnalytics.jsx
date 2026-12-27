@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { api } from '../api.js';
 import { PlayerComparison } from './PlayerComparison.jsx';
+import { FantasyTeamBuilder } from './FantasyTeamBuilder.jsx';
 
 
 function PlayerCareerRow({ player }) {
@@ -197,6 +198,7 @@ export function MatchAnalytics({ analytics, balls = [], match }) {
       <ChartFrame title="Wagon wheel and pitch map" description="Location visualisation is intentionally disabled until the scorer captures shot and landing coordinates.">
         <p className="text-xs text-amber-300" role="status">{data.wagonWheel?.reason || 'No verified shot coordinates are available.'}</p>
       </ChartFrame>
+      <FantasyTeamBuilder match={match} analytics={data} />
       <PlayerComparison match={match} />
       <ChartFrame title="Partnership analysis" description="Stands calculated from the complete innings delivery stream">
         {partnerships.length ? (
