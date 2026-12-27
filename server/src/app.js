@@ -872,8 +872,12 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     if (body.isWicket && ![existing.batter, existing.nonStriker].includes(dismissedBatter)) return res.status(400).json({ error: 'dismissedBatter must be the striker or non-striker recorded on this delivery' });
     if (body.isWicket && dismissedBatter === existing.nonStriker && body.wicketType !== 'run out') return res.status(400).json({ error: 'Only a run out can dismiss the non-striker in this workflow' });
     const extraType = body.extraType || null;
+    const isLegal = !['wide', 'noball'].includes(extraType);
+    const legalBallsBefore = deliveries.filter((ball) => ball.innings === existing.innings && ball.seq < existing.seq && ball.isLegal).length;
     const patch = {
-      isLegal: !['wide', 'noball'].includes(extraType),
+      isLegal,
+      over: Math.floor(legalBallsBefore / 6) + 1,
+      ballInOver: Math.max(1, (legalBallsBefore % 6) + (isLegal ? 1 : 0)),
       extraType,
       batterRuns: ['wide', 'bye', 'legbye'].includes(extraType) ? 0 : (body.isWicket ? 0 : body.runs),
       extras: extraType === 'noball' ? 1 : (extraType ? body.runs : 0),
