@@ -9,7 +9,6 @@ import {
   computeInningsScorecard,
   computeMatchState,
   formatDismissal,
-  getLineupState,
   formatBallBadge,
   buildMatchFacts,
 } from '../src/cricket.js';
