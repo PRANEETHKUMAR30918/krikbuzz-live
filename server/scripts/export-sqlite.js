@@ -19,6 +19,7 @@ const TABLES = [
   'fan_poll_votes',
   'match_snapshots',
   'push_subscriptions',
+  'fantasy_teams',
 ];
 
 const config = loadConfig();
