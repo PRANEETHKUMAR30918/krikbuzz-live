@@ -347,15 +347,18 @@ export function formatDismissal(ball) {
 }
 
 export function formatBallBadge(ball) {
-  if (ball.isWicket) return 'W';
+  const wicketSuffix = ball.isWicket ? '+W' : '';
   if (ball.extraType === 'wide') {
-    return ball.totalRuns > 1 ? `${ball.totalRuns}Wd` : 'Wd';
+    const label = ball.totalRuns > 1 ? `${ball.totalRuns}Wd` : 'Wd';
+    return `${label}${wicketSuffix}`;
   }
   if (ball.extraType === 'noball') {
-    return ball.batterRuns > 0 ? `${ball.batterRuns}Nb` : 'Nb';
+    const label = ball.batterRuns > 0 ? `${ball.batterRuns}Nb` : 'Nb';
+    return `${label}${wicketSuffix}`;
   }
-  if (ball.extraType === 'bye') return `${ball.totalRuns}B`;
-  if (ball.extraType === 'legbye') return `${ball.totalRuns}Lb`;
+  if (ball.extraType === 'bye') return `${ball.totalRuns}B${wicketSuffix}`;
+  if (ball.extraType === 'legbye') return `${ball.totalRuns}Lb${wicketSuffix}`;
+  if (ball.isWicket) return 'W';
   return String(ball.totalRuns ?? ball.runs ?? 0);
 }
 
