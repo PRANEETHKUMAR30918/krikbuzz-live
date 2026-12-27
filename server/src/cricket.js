@@ -7,6 +7,14 @@ export function formatOvers(legalBalls) {
   return `${completed}.${rem}`;
 }
 
+export function maxBowlerLegalBalls(maxOvers) {
+  const overs = Number(maxOvers);
+  if (!Number.isFinite(overs) || overs <= 0) {
+    throw new RangeError('maxOvers must be a positive finite number');
+  }
+  return Math.ceil(overs / 5) * 6;
+}
+
 export function calcRunRate(runs, legalBalls) {
   if (legalBalls <= 0) return 0;
   return Number(((runs * 6) / legalBalls).toFixed(2));
