@@ -47,6 +47,8 @@ export default function App() {
   });
   const [match, setMatch] = useState(null);
   const [balls, setBalls] = useState([]);
+  const [hasOlderBalls, setHasOlderBalls] = useState(false);
+  const [loadingOlderBalls, setLoadingOlderBalls] = useState(false);
   const [socketBootstrap, setSocketBootstrap] = useState(null);
   const [leaderboard, setLeaderboard] = useState([]);
   const [myPredictions, setMyPredictions] = useState([]);
@@ -107,7 +109,7 @@ export default function App() {
         const [{ matches: list }, bootstrap, { leaderboard: lb }, { messages: chat }] =
           await Promise.all([
             api.listMatches(),
-            api.getMatchBootstrap(selectedMatchId),
+            api.getMatchBootstrap(selectedMatchId, 120),
             api.getLeaderboard(selectedMatchId),
             api.getChat(selectedMatchId),
           ]);
@@ -121,6 +123,7 @@ export default function App() {
           .filter((b) => b.cycle === bootstrap.cycle)
           .sort((a, b) => b.seq - a.seq);
         setBalls(cycleBalls);
+        setHasOlderBalls(Boolean(bootstrap.hasOlderBalls));
         setLeaderboard(lb);
         setChatMessages(chat);
         setIsOfflineCached(false);
@@ -138,6 +141,7 @@ export default function App() {
         if (cachedMatch) {
           setMatch(cachedMatch);
           setBalls(cachedBalls || []);
+          setHasOlderBalls(false);
           setMatches(cachedList || [cachedMatch]);
           setSocketBootstrap({
             matchId: selectedMatchId,
@@ -248,7 +252,7 @@ export default function App() {
         // If ball belongs to a new cycle, reset visible feed cleanly
         const filtered =
           prev.length > 0 && msg.cycle && prev[0].cycle !== msg.cycle ? [] : prev;
-        const next = [msg, ...filtered].slice(0, 120);
+        const next = [msg, ...filtered].slice(0, 5000);
         cacheOfflineData(`balls_${selectedMatchId}`, next.slice(0, 60));
         return next;
       });
@@ -320,6 +324,7 @@ export default function App() {
     },
     onCycleReset: (msg) => {
       setBalls([]);
+      setHasOlderBalls(false);
       setInningsSummaries([]);
       setMyPredictions([]);
       if (msg.match) {
@@ -396,6 +401,24 @@ export default function App() {
 
   async function handleCorrectDelivery(ballId, payload) {
     return api.correctDelivery(selectedMatchId, ballId, payload);
+  }
+
+  async function handleLoadOlderBalls() {
+    if (loadingOlderBalls || !hasOlderBalls || balls.length === 0) return;
+    const oldestSeq = Number(balls[balls.length - 1]?.seq);
+    if (!Number.isSafeInteger(oldestSeq) || oldestSeq < 1) return;
+    setLoadingOlderBalls(true);
+    try {
+      const page = await api.getBallsBefore(selectedMatchId, oldestSeq, 120);
+      setBalls((previous) => {
+        const known = new Set(previous.map((ball) => ball.seq));
+        const older = page.balls.filter((ball) => !known.has(ball.seq));
+        return [...previous, ...older].sort((left, right) => right.seq - left.seq).slice(0, 5000);
+      });
+      setHasOlderBalls(Boolean(page.hasMore));
+    } finally {
+      setLoadingOlderBalls(false);
+    }
   }
 
   function navigateTo(page) {
@@ -583,7 +606,7 @@ export default function App() {
                   tabIndex={0}
                 >
                   {leftTab === 'feed' ? (
-                    <BallFeed balls={balls} loading={loading} />
+                    <BallFeed balls={balls} loading={loading} hasOlderBalls={hasOlderBalls} loadingOlderBalls={loadingOlderBalls} onLoadOlder={handleLoadOlderBalls} />
                   ) : (
                     <ScorecardTab key={selectedMatchId} match={match} />
                   )}
