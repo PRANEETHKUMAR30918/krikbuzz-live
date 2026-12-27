@@ -137,6 +137,22 @@ test('computeInningsScorecard handles wides, noballs, byes, wickets properly', (
   assert.equal(sc.batting[0].out, true);
 });
 
+test('bowling figures count all wide runs, not merely wide deliveries', () => {
+  const scorecard = computeInningsScorecard([
+    {
+      seq: 1, innings: 1, over: 1, ballInOver: 1, isLegal: false,
+      extraType: 'wide', batterRuns: 0, extras: 3, totalRuns: 3,
+      isWicket: false, batter: 'Batter A', nonStriker: 'Batter B', bowler: 'Bowler A',
+    },
+  ], 5, null);
+
+  assert.equal(scorecard.runs, 3);
+  assert.equal(scorecard.extras.wides, 3);
+  assert.equal(scorecard.bowling[0].wides, 3);
+  assert.equal(scorecard.bowling[0].runs, 3);
+  assert.equal(scorecard.bowling[0].legalBalls, 0);
+});
+
 test('predictions bucket & scoring rules (10 exact / 3 adjacent / 0 miss)', () => {
   assert.equal(bucketForRuns(0), '0-5');
   assert.equal(bucketForRuns(5), '0-5');
