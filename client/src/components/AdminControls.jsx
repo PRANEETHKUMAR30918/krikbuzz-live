@@ -1,8 +1,38 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pause, Play, Shield, Zap } from 'lucide-react';
+
+const controlClass = 'w-full rounded-lg border border-slate-700 bg-pitch-950 px-2.5 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none';
+const buttonClass = 'rounded-lg border border-slate-700 bg-pitch-950 px-2.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-50';
+
+function activeBatters(match) {
+  const scorecard = match.innings === 2 ? match.innings2 : match.innings1;
+  return scorecard?.currentBatters || [];
+}
 
 export function AdminControls({ match, onSimulate }) {
   const [busy, setBusy] = useState(false);
+  const battingPlayers = match.battingTeam?.players || [];
+  const bowlingPlayers = match.bowlingTeam?.players || [];
+  const batters = useMemo(() => activeBatters(match), [match]);
+  const defaultStriker = batters.find((player) => player.onStrike)?.name || batters[0]?.name || battingPlayers[0] || '';
+  const defaultNonStriker = batters.find((player) => !player.onStrike)?.name || battingPlayers.find((name) => name !== defaultStriker) || '';
+  const defaultBowler = match.innings === 2 ? match.innings2?.currentBowler?.name : match.innings1?.currentBowler?.name;
+
+  const [batter, setBatter] = useState(defaultStriker);
+  const [nonStriker, setNonStriker] = useState(defaultNonStriker);
+  const [bowler, setBowler] = useState(defaultBowler || bowlingPlayers[0] || '');
+  const [runs, setRuns] = useState('0');
+  const [extraType, setExtraType] = useState('');
+  const [isWicket, setIsWicket] = useState(false);
+  const [wicketType, setWicketType] = useState('caught');
+  const [dismissedBatter, setDismissedBatter] = useState(defaultStriker);
+
+  useEffect(() => {
+    setBatter(defaultStriker);
+    setNonStriker(defaultNonStriker);
+    setBowler(defaultBowler || bowlingPlayers[0] || '');
+    setDismissedBatter(defaultStriker);
+  }, [defaultStriker, defaultNonStriker, defaultBowler, bowlingPlayers]);
 
   async function trigger(payload) {
     if (busy) return;
@@ -14,73 +44,125 @@ export function AdminControls({ match, onSimulate }) {
     }
   }
 
-  return (
-    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 mr-1">
-          <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-          Admin Controls:
-        </span>
+  async function submitDelivery(event) {
+    event.preventDefault();
+    await trigger({
+      runs: Number(runs),
+      extraType: extraType || undefined,
+      isWicket,
+      wicketType: isWicket ? wicketType : undefined,
+      batter,
+      nonStriker,
+      bowler,
+      dismissedBatter: isWicket ? dismissedBatter : undefined,
+    });
+    setRuns('0');
+    setExtraType('');
+    setIsWicket(false);
+  }
 
+  const activePlayers = [batter, nonStriker].filter(Boolean);
+
+  return (
+    <section className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-3" aria-label="Professional scoring console">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
+          <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+          Scorer console · Innings {match.innings || 1}
+        </span>
         <button
           type="button"
           disabled={busy}
-          onClick={() => trigger({ action: 'ball' })}
-          className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
+          onClick={() => trigger({ action: match.status === 'live' ? 'pause' : 'resume' })}
+          className={buttonClass}
         >
-          <Zap className="h-3 w-3 text-emerald-400" /> +1 Ball
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => trigger({ runs: 4 })}
-          className="rounded-lg bg-amber-500/20 border border-amber-400/40 px-2 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/30 disabled:opacity-50"
-        >
-          Four
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => trigger({ runs: 6 })}
-          className="rounded-lg bg-purple-500/20 border border-purple-400/40 px-2 py-1 text-[11px] font-bold text-purple-200 hover:bg-purple-500/30 disabled:opacity-50"
-        >
-          Six
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => trigger({ isWicket: true, wicketType: 'caught' })}
-          className="rounded-lg bg-rose-500/20 border border-rose-400/40 px-2 py-1 text-[11px] font-bold text-rose-200 hover:bg-rose-500/30 disabled:opacity-50"
-        >
-          Wicket
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => trigger({ extraType: 'wide', runs: 1 })}
-          className="rounded-lg bg-sky-500/20 border border-sky-400/40 px-2 py-1 text-[11px] font-bold text-sky-200 hover:bg-sky-500/30 disabled:opacity-50"
-        >
-          Wide
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() =>
-            trigger({ action: match.status === 'live' ? 'pause' : 'resume' })
-          }
-          className="ml-auto inline-flex items-center gap-1 rounded-lg bg-pitch-900 border border-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:text-white"
-        >
-          {match.status === 'live' ? (
-            <>
-              <Pause className="h-3 w-3" /> Pause
-            </>
-          ) : (
-            <>
-              <Play className="h-3 w-3" /> Resume
-            </>
-          )}
+          {match.status === 'live' ? <><Pause className="mr-1 inline h-3 w-3" />Pause match</> : <><Play className="mr-1 inline h-3 w-3" />Resume match</>}
         </button>
       </div>
-    </div>
+
+      <form onSubmit={submitDelivery} className="space-y-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <label className="space-y-1 text-[10px] font-semibold text-slate-400">
+            Striker
+            <select className={controlClass} value={batter} onChange={(event) => { setBatter(event.target.value); if (dismissedBatter === batter) setDismissedBatter(event.target.value); }} required>
+              {battingPlayers.map((player) => <option key={player} value={player}>{player}</option>)}
+            </select>
+          </label>
+          <label className="space-y-1 text-[10px] font-semibold text-slate-400">
+            Non-striker
+            <select className={controlClass} value={nonStriker} onChange={(event) => setNonStriker(event.target.value)} required>
+              {battingPlayers.filter((player) => player !== batter).map((player) => <option key={player} value={player}>{player}</option>)}
+            </select>
+          </label>
+          <label className="space-y-1 text-[10px] font-semibold text-slate-400">
+            Bowler
+            <select className={controlClass} value={bowler} onChange={(event) => setBowler(event.target.value)} required>
+              {bowlingPlayers.map((player) => <option key={player} value={player}>{player}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-2">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Runs off delivery</p>
+            <div className="grid grid-cols-4 gap-1.5">
+              {[0, 1, 2, 3, 4, 5, 6].map((value) => (
+                <button key={value} type="button" disabled={busy || Boolean(extraType)} aria-pressed={Number(runs) === value} onClick={() => setRuns(String(value))} className={`${buttonClass} ${Number(runs) === value ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300' : ''}`}>
+                  {value === 0 ? 'Dot' : value}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="space-y-1 text-[10px] font-semibold text-slate-400">
+            Extras
+            <select className={controlClass} value={extraType} disabled={isWicket} onChange={(event) => { setExtraType(event.target.value); if (event.target.value && Number(runs) === 0) setRuns('1'); }}>
+              <option value="">No extra</option>
+              <option value="wide">Wide</option>
+              <option value="noball">No-ball</option>
+              <option value="bye">Bye</option>
+              <option value="legbye">Leg-bye</option>
+            </select>
+            <span className="block font-normal text-slate-500">For wides/byes/leg-byes, choose total extra runs. For no-balls, choose batter runs; one penalty run is added.</span>
+          </label>
+        </div>
+
+        <div className="rounded-lg border border-slate-800 bg-pitch-950/60 p-2.5 space-y-2">
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+            <input type="checkbox" checked={isWicket} disabled={Boolean(extraType)} onChange={(event) => setIsWicket(event.target.checked)} />
+            Wicket on this delivery
+          </label>
+          {isWicket && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className="space-y-1 text-[10px] font-semibold text-slate-400">
+                Dismissal
+                <select className={controlClass} value={wicketType} onChange={(event) => { setWicketType(event.target.value); if (event.target.value !== 'run out' && dismissedBatter === nonStriker) setDismissedBatter(batter); }}>
+                  {['bowled', 'caught', 'lbw', 'stumped', 'run out'].map((type) => <option key={type} value={type}>{type.replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1 text-[10px] font-semibold text-slate-400">
+                Batter dismissed
+                <select className={controlClass} value={dismissedBatter} onChange={(event) => setDismissedBatter(event.target.value)}>
+                  {activePlayers.map((player) => <option key={player} value={player}>{player}</option>)}
+                </select>
+              </label>
+            </div>
+          )}
+        </div>
+
+        <button type="submit" disabled={busy || !batter || !nonStriker || !bowler || batter === nonStriker || (isWicket && !dismissedBatter)} className="w-full rounded-lg bg-emerald-500 px-3 py-2.5 text-xs font-extrabold text-pitch-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">
+          {busy ? 'Saving delivery…' : 'Record delivery'}
+        </button>
+      </form>
+
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-amber-500/20 pt-2">
+        <span className="mr-1 text-[10px] font-semibold text-slate-400">Quick scoring</span>
+        {[0, 1, 2, 3, 4, 6].map((value) => (
+          <button key={value} type="button" disabled={busy} onClick={() => trigger({ runs: value, batter, nonStriker, bowler })} className={buttonClass}>{value === 0 ? 'Dot' : value}</button>
+        ))}
+        <button type="button" disabled={busy} onClick={() => trigger({ action: 'ball' })} className={buttonClass}>
+          <Zap className="mr-1 inline h-3 w-3 text-emerald-400" />Random
+        </button>
+      </div>
+    </section>
   );
 }
