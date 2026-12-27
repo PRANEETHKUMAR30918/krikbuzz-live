@@ -270,6 +270,20 @@ export default function App() {
         notif.notifyWicket(msg, match.title);
       }
     },
+    onCorrection: (msg) => {
+      setBalls((prev) => {
+        const next = prev.map((ball) => ball.id === msg.ball?.id ? msg.ball : ball);
+        cacheOfflineData(`balls_${selectedMatchId}`, next.slice(0, 60));
+        return next;
+      });
+      if (msg.matchState) {
+        setMatch((prev) => {
+          const updated = { ...prev, ...msg.matchState, cycle: msg.cycle ?? prev?.cycle, lastSeq: msg.seq, nextPredictableOver: computeNextOverClient(msg.matchState, prev?.maxOvers || 5) };
+          cacheOfflineData(`match_${selectedMatchId}`, updated);
+          return updated;
+        });
+      }
+    },
     onCommentaryUpdate: (msg) => {
       setBalls((prev) =>
         prev.map((b) =>
