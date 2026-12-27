@@ -1,0 +1,35 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+test('home page loads and backend health is reachable', async ({ page, request }) => {
+  const health = await request.get('http://127.0.0.1:4000/api/health');
+  expect(health.ok()).toBeTruthy();
+  await page.goto('/');
+  await expect(page).toHaveTitle(/Krikbuzz Live/);
+  await expect(page.locator('#root')).not.toBeEmpty();
+});
+
+test('match deep link renders the match centre', async ({ page }) => {
+  await page.goto('/?page=match&match=demo');
+  await expect(page).toHaveTitle(/Krikbuzz Live/);
+  await expect(page.locator('#root')).not.toBeEmpty();
+  await expect(page.getByRole('navigation', { name: 'Match centre navigation' })).toBeVisible();
+});
+
+test('home page accessibility scan reports no critical or serious WCAG 2A/2AA violations', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await expect(page.locator('#root')).not.toBeEmpty();
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+
+  await testInfo.attach('axe-accessibility-results', {
+    body: JSON.stringify(results, null, 2),
+    contentType: 'application/json',
+  });
+
+  const blocking = results.violations.filter((violation) =>
+    ['critical', 'serious'].includes(violation.impact)
+  );
+  expect(blocking, blocking.map((item) => `${item.id}: ${item.help} (${item.nodes.length} nodes)`).join('\n')).toEqual([]);
+});
