@@ -213,10 +213,11 @@ The independent delivery aggregator at `server/src/independentScorer.js` recalcu
 
 ### Optional win-probability calibration
 
-The default chase estimate remains a transparent heuristic. A calibrated curve is only loaded when `WIN_PROBABILITY_CALIBRATION_FILE` points to an artifact produced from real completed-match observations. The training script requires at least 500 observations across 20 distinct match IDs, assigns whole matches to train/holdout partitions, and reports Brier score and expected calibration error on the untouched holdout:
+The default chase estimate remains a transparent heuristic. A calibrated curve is only loaded when `WIN_PROBABILITY_CALIBRATION_FILE` points to an artifact produced from real completed-match observations. The Cricsheet dataset builder samples the current heuristic once per completed over in real second innings and labels it against the actual result. The training script requires at least 500 observations across 20 distinct match IDs, assigns whole matches to train/holdout partitions, and reports Brier score and expected calibration error on the untouched holdout:
 
 ```bash
-node server/scripts/calibrate-win-probability.js path/to/historical-samples.json data/win-probability-calibration.json
+node server/scripts/build-cricsheet-win-probability-dataset.js data/cricsheet/t20s data/win-probability-history.json
+node server/scripts/calibrate-win-probability.js data/win-probability-history.json data/win-probability-calibration.json
 ```
 
-Each input row must contain `matchId`, `probability` (the pre-match-outcome model probability from 0 to 1), and `outcome` (1 for a successful chase, 0 otherwise). Do not use synthetic, simulated, or duplicate delivery-level rows as historical evidence. The generated artifact is not automatically enabled; set `WIN_PROBABILITY_CALIBRATION_FILE` only after verifying the dataset provenance and holdout improvement. No real historical dataset is bundled with this repository, so the live default remains explicitly uncalibrated.
+Each input row contains `matchId`, `probability` (the pre-outcome heuristic probability from 0 to 1), and `outcome` (1 for a successful chase, 0 otherwise). The builder uses one snapshot per over to reduce within-match dependence. Do not use synthetic, simulated, or duplicate delivery-level rows as historical evidence. Cricsheet source data is ODC-By; preserve attribution. The generated artifact is not automatically enabled; set `WIN_PROBABILITY_CALIBRATION_FILE` only after verifying the dataset provenance and holdout improvement. No real historical dataset is bundled with this repository, so the live default remains explicitly uncalibrated.

@@ -17,6 +17,8 @@ try {
   const artifact = {
     ...model,
     datasetSha256: crypto.createHash('sha256').update(raw).digest('hex'),
+    datasetSource: samples.length > 0 && samples.every((sample) => sample.source === 'Cricsheet') ? 'Cricsheet ball-by-ball JSON' : 'User-supplied historical match observations',
+    datasetLicense: samples.length > 0 && samples.every((sample) => sample.source === 'Cricsheet') ? 'Open Data Commons Attribution License (ODC-By)' : 'Not asserted; verify source licensing before deployment',
     trainedAt: new Date().toISOString(),
   };
   fs.mkdirSync(path.dirname(path.resolve(outputPath)), { recursive: true });
