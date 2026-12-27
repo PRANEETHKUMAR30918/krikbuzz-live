@@ -107,7 +107,7 @@ html[data-theme='light'] select {
 }
 html[data-theme='light'] input::placeholder,
 html[data-theme='light'] textarea::placeholder { color: #64748b; }
-html[data-theme='light'] .hover\\:text-white:hover { color: #0f172a !important; }
+html[data-theme='light'] [class~='hover:text-white']:hover { color: #0f172a !important; }
 html[data-theme='light'] .shadow-lg { --tw-shadow-color: rgb(15 23 42 / 0.08); }
 @media (prefers-reduced-motion: reduce) {
   html[data-theme='light'] *, html[data-theme='light'] *::before, html[data-theme='light'] *::after {

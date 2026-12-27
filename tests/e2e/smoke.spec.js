@@ -15,6 +15,7 @@ test('match deep link renders the match centre on a mobile viewport', async ({ p
   await expect(page).toHaveTitle(/Krikbuzz Live/);
   await expect(page.locator('#root')).not.toBeEmpty();
   await expect(page.getByRole('navigation', { name: 'Match centre navigation' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 
