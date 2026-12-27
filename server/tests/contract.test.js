@@ -1258,7 +1258,7 @@ test('manual scorer enforces the per-bowler legal-ball quota across repeated del
   ctx.db.startNewMatchCycle('rcb-mi');
 
   try {
-    for (let ball = 0; ball < 6; ball++) {
+    for (let ball = 0; ball < 5; ball++) {
       const result = await req('/api/matches/rcb-mi/simulate', {
         method: 'POST',
         token,
@@ -1266,6 +1266,21 @@ test('manual scorer enforces the per-bowler legal-ball quota across repeated del
       });
       assert.equal(result.status, 201, JSON.stringify(result.data));
     }
+
+    const oversizedBatch = await req('/api/matches/rcb-mi/simulate', {
+      method: 'POST',
+      token,
+      body: { count: 2, runs: 1, bowler: 'Jasprit Bumrah' },
+    });
+    assert.equal(oversizedBatch.status, 409);
+    assert.match(oversizedBatch.data.error, /only 1 legal delivery slots remain/);
+
+    const sixthDelivery = await req('/api/matches/rcb-mi/simulate', {
+      method: 'POST',
+      token,
+      body: { runs: 1, bowler: 'Jasprit Bumrah' },
+    });
+    assert.equal(sixthDelivery.status, 201);
 
     const overQuota = await req('/api/matches/rcb-mi/simulate', {
       method: 'POST',
