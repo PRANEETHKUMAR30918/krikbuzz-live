@@ -394,6 +394,10 @@ export default function App() {
     }
   }
 
+  async function handleCorrectDelivery(ballId, payload) {
+    return api.correctDelivery(selectedMatchId, ballId, payload);
+  }
+
   function navigateTo(page) {
     setActivePage(page);
     const url = new URL(window.location.href);
@@ -506,7 +510,7 @@ export default function App() {
               </div>
 
               {user?.role === 'admin' && match && (
-                <AdminControls match={match} onSimulate={handleSimulate} />
+                <AdminControls match={match} balls={balls} onSimulate={handleSimulate} onCorrectDelivery={handleCorrectDelivery} />
               )}
 
               <MatchIntelligence data={intelligence} loading={!intelligence && Boolean(match)} />
