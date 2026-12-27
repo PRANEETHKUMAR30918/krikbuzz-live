@@ -786,9 +786,14 @@ export function createDatabase(config) {
     },
 
     updateBallCommentary(ballId, commentary, aiGenerated = true) {
-      db.prepare(
-        'UPDATE balls SET commentary = ?, ai_generated = ? WHERE id = ?'
-      ).run(commentary, aiGenerated ? 1 : 0, ballId);
+      const hasCorrection = db.prepare(
+        'SELECT id FROM ball_corrections WHERE ball_id = ? LIMIT 1'
+      ).get(ballId);
+      if (!hasCorrection) {
+        db.prepare(
+          'UPDATE balls SET commentary = ?, ai_generated = ? WHERE id = ?'
+        ).run(commentary, aiGenerated ? 1 : 0, ballId);
+      }
       return mapBall(db.prepare('SELECT * FROM balls WHERE id = ?').get(ballId));
     },
 
