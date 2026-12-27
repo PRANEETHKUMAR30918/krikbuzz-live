@@ -1241,3 +1241,31 @@ test('delivery correction: admin-only, latest-ball guard, immutable audit, and r
   assert.equal(scoreAudit.status, 200);
   assert.equal(scoreAudit.data.status, 'consistent');
 });
+
+ 
+test('manual scorer enforces the per-bowler legal-ball quota across repeated deliveries', async () => {
+  const adminUser = ctx.db.getUserByEmail(ctx.config.adminEmail);
+  const token = signToken(adminUser, ctx.config);
+  ctx.db.startNewMatchCycle('rcb-mi');
+
+  try {
+    for (let ball = 0; ball < 6; ball++) {
+      const result = await req('/api/matches/rcb-mi/simulate', {
+        method: 'POST',
+        token,
+        body: { runs: 1, bowler: 'Jasprit Bumrah' },
+      });
+      assert.equal(result.status, 201, JSON.stringify(result.data));
+    }
+
+    const overQuota = await req('/api/matches/rcb-mi/simulate', {
+      method: 'POST',
+      token,
+      body: { runs: 1, bowler: 'Jasprit Bumrah' },
+    });
+    assert.equal(overQuota.status, 409);
+    assert.match(overQuota.data.error, /maximum legal-ball quota/);
+  } finally {
+    ctx.db.startNewMatchCycle('rcb-mi');
+  }
+});
