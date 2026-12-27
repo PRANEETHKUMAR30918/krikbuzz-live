@@ -132,6 +132,7 @@ export const api = {
       method: 'POST',
       body: { question },
     }),
+  getDeliveryCorrections: (matchId, cycle) => request(`/api/admin/matches/${encodeURIComponent(matchId)}/corrections${cycle == null ? '' : `?cycle=${encodeURIComponent(cycle)}`}`),
   correctDelivery: (matchId, ballId, payload) => request(`/api/admin/matches/${encodeURIComponent(matchId)}/deliveries/${encodeURIComponent(ballId)}/correct`, { method: 'POST', body: payload }),
   simulate: (id, payload = {}) =>
     request(`/api/matches/${encodeURIComponent(id)}/simulate`, {
