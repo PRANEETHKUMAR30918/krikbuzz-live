@@ -77,6 +77,7 @@ export const api = {
   health: () => request('/api/health'),
   getOperations: () => request('/api/admin/operations'),
   getMatchIntegrity: (id) => request(`/api/admin/matches/${encodeURIComponent(id)}/integrity`),
+  getMatchScoreAudit: (id) => request(`/api/admin/matches/${encodeURIComponent(id)}/score-audit`),
   signup: (payload) => request('/api/auth/signup', { method: 'POST', body: payload }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: payload }),
   me: () => request('/api/auth/me'),
