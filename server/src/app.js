@@ -474,7 +474,7 @@ export function createApp({ db, config, aiService, wsHub, simulator, pubsub, pus
     if (!match) return res.status(404).json({ error: 'Match not found' });
 
     if (req.query.recent !== undefined) {
-      const recent = typeof req.query.recent === 'string' && /^(0|[1-9]\\d*)$/.test(req.query.recent)
+      const recent = typeof req.query.recent === 'string' && /^(0|[1-9]\d*)$/.test(req.query.recent)
         ? Number(req.query.recent) : NaN;
       if (!Number.isSafeInteger(recent) || recent < 1 || recent > 500) {
         return res.status(400).json({ error: 'recent must be an integer between 1 and 500' });
