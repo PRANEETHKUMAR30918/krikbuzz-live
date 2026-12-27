@@ -172,7 +172,7 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
               <label className="space-y-1 text-[10px] font-semibold text-slate-400">
                 Dismissal
                 <select className={controlClass} value={wicketType} onChange={(event) => { setWicketType(event.target.value); if (event.target.value !== 'run out' && dismissedBatter === nonStriker) setDismissedBatter(batter); }}>
-                  {(extraType === 'wide' ? ['run out', 'stumped'] : extraType ? ['run out'] : ['bowled', 'caught', 'lbw', 'stumped', 'run out']).map((type) => <option key={type} value={type}>{type.replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>)}
+                  {(extraType === 'wide' ? ['run out', 'stumped', 'hit wicket'] : extraType ? ['run out'] : ['bowled', 'caught', 'lbw', 'stumped', 'run out', 'hit wicket']).map((type) => <option key={type} value={type}>{type.replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>)}
                 </select>
               </label>
               <label className="space-y-1 text-[10px] font-semibold text-slate-400">
@@ -226,7 +226,7 @@ export function AdminControls({ match, balls = [], onSimulate, onCorrectDelivery
           {correctionWicket && (
             <div className="grid grid-cols-2 gap-2">
               <select className={controlClass} value={correctionWicketType} onChange={(event) => setCorrectionWicketType(event.target.value)}>
-                {(correctionExtra === 'wide' ? ['run out', 'stumped'] : correctionExtra ? ['run out'] : ['bowled', 'caught', 'lbw', 'stumped', 'run out']).map((type) => <option key={type} value={type}>{type}</option>)}
+                {(correctionExtra === 'wide' ? ['run out', 'stumped', 'hit wicket'] : correctionExtra ? ['run out'] : ['bowled', 'caught', 'lbw', 'stumped', 'run out', 'hit wicket']).map((type) => <option key={type} value={type}>{type}</option>)}
               </select>
               <select className={controlClass} value={correctionDismissed || latestDelivery?.batter || ''} onChange={(event) => setCorrectionDismissed(event.target.value)}>
                 {[latestDelivery?.batter, latestDelivery?.nonStriker].filter(Boolean).map((player) => <option key={player} value={player}>{player}</option>)}
