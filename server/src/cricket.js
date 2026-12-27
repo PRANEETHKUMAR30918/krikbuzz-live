@@ -341,6 +341,7 @@ export function formatDismissal(ball) {
   if (type === 'lbw') return `lbw b ${bowler}`;
   if (type === 'caught') return `c (fielder not recorded) b ${bowler}`;
   if (type === 'stumped') return `st (keeper not recorded) b ${bowler}`;
+  if (type === 'hit wicket') return `hit wicket b ${bowler}`;
   if (type === 'run out') return 'run out';
   return `${type} b ${bowler}`;
 }
